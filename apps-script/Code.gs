@@ -67,12 +67,32 @@ function doGet() {
  */
 const API_ABERTA_ = ['situacaoAcesso', 'configurarAdministradora', 'entrar', 'primeiroAcesso', 'sair', 'rpc'];
 
+/** Funções liberadas na API, referenciadas diretamente (não depende de globalThis). */
+function apiFuncoes_() {
+  return { situacaoAcesso: situacaoAcesso, configurarAdministradora: configurarAdministradora, entrar: entrar, primeiroAcesso: primeiroAcesso, sair: sair, rpc: rpc };
+}
+
+/**
+ * Encontra uma função global pelo nome. No Apps Script, o globalThis nem sempre enxerga
+ * as funções declaradas nos arquivos .gs; por isso há uma segunda forma de busca.
+ * O nome já chega validado (só letras e números) por quem chama.
+ */
+function funcaoGlobal_(nome) {
+  if (!/^[A-Za-z][A-Za-z0-9]*$/.test(String(nome))) return null;
+  let f = null;
+  try { f = (typeof globalThis !== 'undefined' && globalThis[nome]) || null; } catch (e) { f = null; }
+  if (typeof f !== 'function') {
+    try { f = (0, eval)('typeof ' + nome + " === 'function' ? " + nome + ' : null'); } catch (e) { f = null; }
+  }
+  return typeof f === 'function' ? f : null;
+}
+
 function doPost(e) {
   let out;
   try {
     const req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     if (API_ABERTA_.indexOf(req.fn) === -1) throw new Error('Ação inválida.');
-    const res = globalThis[req.fn].apply(null, Array.isArray(req.args) ? req.args : []);
+    const res = apiFuncoes_()[req.fn].apply(null, Array.isArray(req.args) ? req.args : []);
     out = { ok: true, res: res === undefined ? null : res };
   } catch (err) {
     out = { ok: false, erro: String((err && err.message) || err) };

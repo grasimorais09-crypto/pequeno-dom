@@ -36,7 +36,7 @@ function rpc(token, fn, args) {
   const u = validarToken_(token);
   if (!u) throw new Error('SESSAO_EXPIRADA');
   if (typeof fn !== 'string' || !/^[A-Za-z][A-Za-z0-9]*$/.test(fn) || fn === 'rpc') throw new Error('Ação inválida.');
-  const f = globalThis[fn];
+  const f = funcaoGlobal_(fn);
   if (typeof f !== 'function') throw new Error('Ação desconhecida: ' + fn);
   if (SO_ADMIN_.test(fn) && u.perfil !== 'Administradora') throw new Error('Somente a administradora pode fazer isso.');
   if (u.perfil === 'Leitor' && ESCRITA_.test(fn)) throw new Error('Seu perfil é somente leitura.');
