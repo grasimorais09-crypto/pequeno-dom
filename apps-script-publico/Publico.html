@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=DM+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{--blue:#1305b5;--navy:#080653;--gold:#a49809;--gold-text:#766d06;--ink:#20243a;--muted:#646b82;--line:#e8eaf2;--bg:#FBF8F1}
+    @media (prefers-color-scheme: dark){:root{--ink:#e7e8f3;--muted:#a3a8c3;--line:#2a2d4a;--bg:#0c0d1f;--gold-text:#d8c94a}}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "DM Sans",system-ui,sans-serif}
+    .wrap{max-width:720px;margin:0 auto;padding:40px 22px 60px}
+    .brand{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;margin-bottom:34px}
+    .logo{width:30px;height:30px;border-radius:10px;background:linear-gradient(145deg,var(--navy),var(--blue));color:#fff;display:grid;place-items:center;font-size:15px}
+    h1{font:600 40px/1.15 "Cormorant Garamond",Georgia,serif;margin:0 0 10px;letter-spacing:-.3px}
+    h2{font-size:17px;margin:30px 0 8px}
+    .meta{color:var(--muted);font-size:14px;margin:0 0 22px}
+    .texto{font-family:"Cormorant Garamond",Georgia,serif;font-size:20px;white-space:pre-wrap;margin:0 0 14px}
+    .vers{border-left:3px solid var(--gold);padding:4px 0 4px 16px;margin:12px 0;font-family:"Cormorant Garamond",Georgia,serif}
+    .vers b{font-family:"DM Sans",sans-serif;font-size:13px;color:var(--gold-text);display:block;margin-bottom:2px}
+    .rodape{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px;line-height:1.5}
+    .erro{background:rgba(127,127,127,.08);border:1px solid var(--line);border-radius:16px;padding:28px;text-align:center;color:var(--muted)}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="brand"><div class="logo">✦</div> Pequeno Dom · conteúdo compartilhado</div>
+    <? if (erro) { ?>
+      <div class="erro"><?= erro ?></div>
+    <? } else { ?>
+      <h1><?= dados.titulo ?></h1>
+      <? (dados.blocos || []).forEach(function (b) { ?>
+        <? if (b.tipo === 'meta') { ?><p class="meta"><?= b.texto ?></p>
+        <? } else if (b.tipo === 'subtitulo') { ?><h2><?= b.texto ?></h2>
+        <? } else if (b.tipo === 'versiculo') { ?><div class="vers"><b><?= b.ref ?></b><?= b.texto ?></div>
+        <? } else { ?><p class="texto"><?= b.texto ?></p><? } ?>
+      <? }); ?>
+      <div class="rodape">
+        <? if (dados.atribuicao) { ?><div><?= dados.atribuicao ?></div><? } ?>
+        <div>Compartilhado somente para leitura<?= dados.expiraEm ? ' · disponível até ' + dados.expiraEm : '' ?>.</div>
+      </div>
+    <? } ?>
+  </div>
+</body>
+</html>

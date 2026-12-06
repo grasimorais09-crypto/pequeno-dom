@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
+  <script>
+    // Aplica o tema antes de desenhar a tela (evita "piscar" claro no modo escuro).
+    (function () {
+      var t = 'auto';
+      try { t = localStorage.getItem('pd_tema') || 'auto'; } catch (e) {}
+      var escuro = t === 'escuro' || (t === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.setAttribute('data-theme', escuro ? 'escuro' : 'claro');
+    })();
+  </script>
+  <?!= include('Estilos'); ?>
+</head>
+<body>
+<div class="app">
+  <aside class="side" id="side">
+    <div class="brand" data-act="nav" data-page="inicio"><div class="logo"><svg width="22" height="22" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 82 V46" stroke="#080653" stroke-width="7" stroke-linecap="round"/><path d="M50 56 C31 56 21 44 21 27 C40 27 50 39 50 56 Z" fill="#080653"/><path d="M50 48 C50 31 60 19 79 19 C79 36 69 48 50 48 Z" fill="#080653"/></svg></div><div><strong>Pequeno Dom</strong><small>Um espaço para cultivar a fé</small></div></div>
+    <nav id="nav">
+      <button data-act="nav" data-page="inicio"><span class="ic">⌂</span>Início</button>
+      <button data-act="nav" data-page="agenda"><span class="ic">▦</span>Agenda</button>
+      <div class="grupo">Palavra</div>
+      <button data-act="nav" data-page="biblia"><span class="ic">▤</span>Bíblia</button>
+      <button data-act="nav" data-page="estudos"><span class="ic">✧</span>Estudos Bíblicos</button>
+      <div class="grupo">Minha caminhada</div>
+      <button data-act="nav" data-page="diario"><span class="ic">♡</span>Meu Diário</button>
+      <button data-act="nav" data-page="testemunhos"><span class="ic">☼</span>Testemunhos</button>
+      <button data-act="nav" data-page="escritos"><span class="ic">✎</span>Meus Escritos</button>
+      <button data-act="nav" data-page="biblioteca"><span class="ic">▣</span>Biblioteca</button>
+      <div class="grupo">Ferramentas</div>
+      <button data-act="nav" data-page="assistente"><span class="ic">✦</span>Assistente IA <span class="badge hide" id="badgeIA"></span></button>
+      <button data-act="nav" data-page="busca"><span class="ic">⌕</span>Buscar</button>
+      <button data-act="nav" data-page="config"><span class="ic">⚙</span>Configurações</button>
+    </nav>
+    <div class="sidefoot" id="sidefoot">PEQUENO DOM</div>
+  </aside>
+  <main>
+    <div class="top">
+      <div class="titulo"><div class="eyebrow" id="eyebrow">Seu espaço de fé</div><h1 id="pageTitle">Olá!</h1></div>
+      <div class="topacoes">
+        <button class="iconbtn menu-btn" data-act="menu" aria-label="Abrir menu">☰</button>
+        <form class="busca-global" id="buscaGlobal"><input id="buscaGlobalInput" placeholder="Buscar em tudo..." aria-label="Buscar"></form>
+        <button class="iconbtn" data-act="tema" id="temaBtn" aria-label="Alternar modo escuro" title="Modo claro/escuro">◐</button>
+      </div>
+    </div>
+    <section id="content"><div class="loading"><span class="spinner"></span> Abrindo seu espaço...</div></section>
+  </main>
+</div>
+
+<div class="acesso hide" id="acesso" role="dialog" aria-modal="true" aria-label="Acesso ao Pequeno Dom"></div>
+<div class="modalback" id="modal" role="dialog" aria-modal="true"><div class="modal" id="modalBox"></div></div>
+<div class="modalback" id="confirmModal" role="alertdialog" aria-modal="true"><div class="modal small" id="confirmBox"></div></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<?!= include('App'); ?>
+<?!= include('Modulos'); ?>
+<?!= include('BibliaUI'); ?>
+<script>iniciar();</script>
+</body>
+</html>

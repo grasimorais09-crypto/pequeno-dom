@@ -1,0 +1,42 @@
+# Envia o código para o projeto Apps Script e atualiza a implantação existente (o link /exec não muda).
+# Só roda se os segredos abaixo existirem em Settings → Secrets and variables → Actions:
+#   CLASPRC_JSON   – conteúdo do arquivo ~/.clasprc.json (gerado por "npx @google/clasp login")
+#   SCRIPT_ID      – ID do projeto (Apps Script → Configurações do projeto → ID do script)
+#   DEPLOYMENT_ID  – ID da implantação atual (Implantar → Gerenciar implantações → ID)
+name: Atualizar Apps Script
+on:
+  push:
+    branches: [main]
+    paths: ['apps-script/**']
+  workflow_dispatch:
+jobs:
+  enviar:
+    runs-on: ubuntu-latest
+    env:
+      CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+      SCRIPT_ID: ${{ secrets.SCRIPT_ID }}
+      DEPLOYMENT_ID: ${{ secrets.DEPLOYMENT_ID }}
+    steps:
+      - name: Conferir segredos
+        id: ok
+        run: |
+          if [ -z "$CLASPRC_JSON" ] || [ -z "$SCRIPT_ID" ]; then
+            echo "Segredos do clasp não configurados — envio automático ao Apps Script ignorado."; echo "rodar=nao" >> $GITHUB_OUTPUT
+          else echo "rodar=sim" >> $GITHUB_OUTPUT; fi
+      - uses: actions/checkout@v4
+        if: steps.ok.outputs.rodar == 'sim'
+      - uses: actions/setup-node@v4
+        if: steps.ok.outputs.rodar == 'sim'
+        with: { node-version: 22 }
+      - name: Enviar e implantar
+        if: steps.ok.outputs.rodar == 'sim'
+        run: |
+          npm install -g @google/clasp@2.4.2
+          printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
+          printf '{"scriptId":"%s","rootDir":"apps-script"}' "$SCRIPT_ID" > .clasp.json
+          clasp push --force
+          if [ -n "$DEPLOYMENT_ID" ]; then
+            clasp deploy --deploymentId "$DEPLOYMENT_ID" --description "GitHub ${GITHUB_SHA::7}"
+          else
+            clasp version "GitHub ${GITHUB_SHA::7}"
+          fi

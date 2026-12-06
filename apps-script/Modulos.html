@@ -1,0 +1,477 @@
+<script>
+/* =====================================================================
+   PEQUENO DOM — módulos de registros
+   Diário, Estudos e Biblioteca (editor genérico), Meus Escritos,
+   Testemunhos e a página do Assistente IA.
+   ===================================================================== */
+
+const CATS = {
+  diario: ['Oração','Gratidão','Reflexão','Experiência pessoal','Sonho','Aprendizado','Pregação/Mensagem','Momento importante'],
+  estudos: ['Livro da Bíblia','Personagem','Tema','Passagem','Contexto histórico','Pregação','Anotação pessoal'],
+  biblioteca: ['Livro','Material de estudo','PDF/Documento','Artigo','Mensagem/Pregação','Outro']
+};
+
+const MOD = {
+  diario: {
+    novo: 'Nova anotação', rotulo: 'anotação', vazio: 'Seu diário está esperando o primeiro registro. Orações, gratidão, reflexões, sonhos, pregações: tudo cabe aqui.',
+    campos: [
+      { k: 'Data', l: 'Data', t: 'date' },
+      { k: 'Categoria', l: 'Categoria', t: 'select', o: CATS.diario },
+      { k: 'Título', l: 'Título', t: 'text', full: 1, ph: 'Opcional' },
+      { k: 'Conteúdo', l: 'O que está no seu coração?', t: 'textarea', big: 1, full: 1, req: 1 },
+      { k: 'Tags', l: 'Etiquetas (separadas por vírgula)', t: 'tags', full: 1 },
+      { k: 'Referências', l: 'Referências bíblicas', t: 'refs', full: 1 }
+    ],
+    filtros: ['Categoria'], meta: r => [fmtDia(r.Data), r.Categoria].filter(Boolean).join(' · '), resumo: 'Conteúdo',
+    ia: ['classificar', 'revisarTexto'], compartilhar: 1
+  },
+  estudos: {
+    novo: 'Novo estudo', rotulo: 'estudo', vazio: 'Organize estudos por livros, personagens, temas, passagens, contextos históricos e pregações.',
+    campos: [
+      { k: 'Título', l: 'Título do estudo', t: 'text', full: 1, req: 1 },
+      { k: 'Tipo', l: 'Tipo', t: 'select', o: CATS.estudos },
+      { k: 'Andamento', l: 'Andamento', t: 'select', o: ['Em andamento','Concluído','Pausado'] },
+      { k: 'Tema', l: 'Tema / personagem / livro', t: 'text', full: 1 },
+      { k: 'Referências', l: 'Passagens estudadas', t: 'refs', full: 1 },
+      { k: 'Conteúdo', l: 'Estudo', t: 'textarea', big: 1, full: 1 },
+      { k: 'Tags', l: 'Etiquetas', t: 'tags', full: 1 }
+    ],
+    filtros: ['Tipo', 'Andamento'], meta: r => [r.Tipo, r.Tema, r.Andamento].filter(Boolean).join(' · '), resumo: 'Conteúdo',
+    ia: ['classificar', 'organizarEstudo'], compartilhar: 1
+  },
+  biblioteca: {
+    novo: 'Novo item', rotulo: 'item', vazio: 'Cadastre livros, autores, materiais, PDFs, resumos e citações.',
+    aviso: 'Guarde aqui seus resumos, notas e citações curtas. Para PDFs e documentos, cole o link do arquivo no seu Drive, respeitando os direitos autorais.',
+    campos: [
+      { k: 'Título', l: 'Título', t: 'text', full: 1, req: 1 },
+      { k: 'Autor', l: 'Autor', t: 'text' },
+      { k: 'Tipo', l: 'Tipo', t: 'select', o: CATS.biblioteca },
+      { k: 'Status', l: 'Leitura', t: 'select', o: ['Quero ler','Lendo','Lido','Consulta'] },
+      { k: 'Progresso', l: 'Progresso (%)', t: 'number' },
+      { k: 'Link', l: 'Link (Drive, site...)', t: 'url', full: 1 },
+      { k: 'Resumo', l: 'Resumo', t: 'textarea', full: 1 },
+      { k: 'Citações', l: 'Citações que marcaram', t: 'textarea', full: 1 },
+      { k: 'Notas', l: 'Minhas anotações', t: 'textarea', full: 1 },
+      { k: 'Tags', l: 'Etiquetas', t: 'tags', full: 1 }
+    ],
+    filtros: ['Tipo', 'Status'], meta: r => [r.Autor, r.Status, r.Progresso ? r.Progresso + '%' : ''].filter(Boolean).join(' · '), resumo: 'Resumo',
+    ia: ['classificar'], compartilhar: 1
+  }
+};
+
+/* ------------------------ campos de formulário ------------------------ */
+function campoHtml(c, valor) {
+  const v = valor == null ? '' : valor;
+  let input;
+  if (c.t === 'textarea') input = `<textarea name="${esc(c.k)}" class="${c.big ? 'big' : ''}" ${c.req ? 'required' : ''} placeholder="${esc(c.ph || '')}">${esc(v)}</textarea>`;
+  else if (c.t === 'select') input = `<select name="${esc(c.k)}"><option value="">—</option>${c.o.map(o => `<option ${String(v) === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}${v && c.o.indexOf(v) === -1 ? `<option selected>${esc(v)}</option>` : ''}</select>`;
+  else if (c.t === 'refs') input = campoRefs(c.k, v);
+  else if (c.t === 'number') input = `<input name="${esc(c.k)}" type="number" min="0" max="100" value="${esc(v)}">`;
+  else input = `<input name="${esc(c.k)}" type="${c.t === 'date' ? 'date' : c.t === 'url' ? 'url' : 'text'}" value="${esc(v)}" ${c.req ? 'required' : ''} placeholder="${esc(c.ph || '')}">`;
+  return `<div class="field ${c.full ? 'full' : ''}"><label>${esc(c.l)}${c.req ? ' *' : ''}</label>${input}</div>`;
+}
+function lerForm(form) { const o = {}; $$('[name]', form).forEach(i => { o[i.name] = i.value; }); return o; }
+function marcarSujo(form) { form.addEventListener('input', () => { S.dirty = true; }); }
+function mesclarLista(atual, novos) {
+  const l = String(atual || '').split(/[;,]/).map(x => x.trim()).filter(Boolean);
+  novos.forEach(n => { if (!l.some(x => norm(x) === norm(n))) l.push(n); });
+  return l;
+}
+
+/* ============================ LISTA GENÉRICA ============================ */
+
+['diario', 'estudos', 'biblioteca'].forEach(m => { PAGES[m] = (p, tok) => (p.id || p.novo) ? editorRegistro(m, p, tok) : listaRegistros(m, p, tok); });
+
+async function listaRegistros(m, p, tok) {
+  const def = MOD[m];
+  const filtros = Object.assign({}, p.filtros || {});
+  $('#content').innerHTML = `<div class="toolbar"><input class="grow" id="lq" placeholder="Buscar em ${esc(TITULOS[m].toLowerCase())}..." value="${esc(filtros.q || '')}">
+    ${def.filtros.map(f => { const c = def.campos.find(x => x.k === f); return `<select data-filtro="${esc(f)}" style="width:auto"><option value="">${esc(c.l)}: todos</option>${c.o.map(o => `<option ${filtros[f] === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`; }).join('')}
+    ${filtros.tag ? `<span class="chip click" data-act="limparTag">#${esc(filtros.tag)} ✕</span>` : ''}
+    <button class="btn" data-act="novoReg">＋ ${esc(def.novo)}</button></div>
+    ${def.aviso ? `<p class="notice" style="margin-top:-6px">${esc(def.aviso)}</p>` : ''}
+    <div id="lista"><div class="loading"><span class="spinner"></span></div></div>`;
+  act('novoReg', () => go(m, { novo: 1 }));
+  act('limparTag', () => { delete filtros.tag; go(m, { filtros }); });
+  act('filtrarTag', el => { filtros.tag = el.dataset.tag; go(m, { filtros }); });
+  act('abrirReg', el => go(m, { id: el.dataset.id }));
+  const recarregar = async () => {
+    const t = S.tok;
+    const r = await tentar('listarRegistros', m, filtros);
+    if (!r || !vivo(t)) return;
+    $('#lista').innerHTML = r.itens.length ? `<p class="muted small">${r.total} ${esc(def.rotulo)}(s)</p><div class="cards">${r.itens.map(x => `
+      <div class="item" data-act="abrirReg" data-id="${esc(x.ID)}"><h4>${esc(x._titulo)}</h4><div class="meta">${esc(def.meta(x))}</div><p>${esc(x[def.resumo] || '')}</p>
+      ${x.Tags ? `<div style="margin-top:8px">${String(x.Tags).split(',').map(t => t.trim()).filter(Boolean).slice(0, 4).map(t => `<span class="chip click" data-act="filtrarTag" data-tag="${esc(t)}">#${esc(t)}</span>`).join('')}</div>` : ''}
+      ${m === 'biblioteca' && x.Progresso ? `<div class="progress" style="margin-top:10px"><div style="width:${Math.min(100, Number(x.Progresso))}%"></div></div>` : ''}</div>`).join('')}</div>`
+      : `<div class="empty">${filtros.q || Object.keys(filtros).some(k => filtros[k]) ? 'Nada encontrado com esses filtros.' : esc(def.vazio)}</div>`;
+  };
+  $('#lq').addEventListener('input', debounce(() => { filtros.q = $('#lq').value.trim(); recarregar(); }, 350));
+  $$('[data-filtro]').forEach(s => s.onchange = () => { filtros[s.dataset.filtro] = s.value; recarregar(); });
+  await recarregar();
+}
+
+/* =========================== EDITOR GENÉRICO =========================== */
+
+async function editorRegistro(m, p, tok) {
+  const def = MOD[m];
+  let reg = {}, versoes = 0;
+  if (p.id) {
+    const r = await api('obterRegistro', m, p.id);
+    if (!vivo(tok)) return;
+    reg = r.registro; versoes = r.versoes;
+  } else if (m === 'diario') reg = { Data: hojeISO() };
+  setTitulo(p.id ? reg._titulo : def.novo, TITULOS[m]);
+  let origem = 'Edição';
+  $('#content').innerHTML = `<button class="voltar" data-act="voltarLista">‹ ${esc(TITULOS[m])}</button>
+    <div class="editor"><div class="panel"><form id="regForm"><div class="formgrid">${def.campos.map(c => campoHtml(c, reg[c.k])).join('')}</div>
+      <div class="contador" id="contador"></div></form></div>
+    <div class="lateral">
+      <div class="panel"><div class="btnrow" style="flex-direction:column;align-items:stretch">
+        <button class="btn block" data-act="salvarReg">Salvar <span class="small" style="opacity:.7">Ctrl+S</span></button>
+        ${def.ia.map(t => `<button class="btn block ia" data-act="iaReg" data-t="${t}">✦ ${esc(IA_ROTULOS[t])}</button>`).join('')}
+        ${p.id ? `<div class="btnrow" style="justify-content:space-between">
+          ${def.compartilhar ? '<button class="btn sm sec" data-act="compReg">Compartilhar</button>' : ''}
+          <button class="btn sm sec" data-act="expReg">Exportar</button>
+          ${'Versão' in reg ? `<button class="btn sm sec" data-act="verReg">Versões (${versoes})</button>` : ''}
+          <button class="btn sm danger" data-act="delReg">Excluir</button></div>` : ''}
+      </div>${p.id ? `<p class="notice" style="margin:10px 0 0">Atualizado em ${esc(fmtDataHora(reg.AtualizadoEm))}${reg['Versão'] ? ' · versão ' + reg['Versão'] : ''}</p>` : ''}</div>
+      <div class="panel" id="vincPanel"></div>
+    </div></div>`;
+  const form = $('#regForm');
+  marcarSujo(form);
+  ligarRefs(form);
+  const cont = () => { const t = form.querySelector('[name="Conteúdo"]'); if (t) $('#contador').innerHTML = `<span>${palavras(t.value)} palavras</span><span>${t.value.length.toLocaleString('pt-BR')} / 49.000 caracteres</span>`; };
+  form.addEventListener('input', cont); cont();
+  painelVinculos($('#vincPanel'), m, p.id);
+
+  const salvar = async btn => {
+    const dados = lerForm(form);
+    const falta = def.campos.find(c => c.req && !String(dados[c.k] || '').trim());
+    if (falta) return toast(`Preencha "${falta.l}".`, 'error');
+    if (p.id) dados.ID = p.id;
+    dados._origem = origem;
+    const r = await ocupado(btn || $('[data-act="salvarReg"]'), tentar('salvarRegistro', m, dados), 'Salvando...');
+    if (!r) return;
+    S.dirty = false; origem = 'Edição';
+    toast(r.criado ? 'Registro criado.' : 'Alterações salvas.');
+    if (r.criado) go(m, { id: r.registro.ID });
+    else { reg = r.registro; setTitulo(reg._titulo, TITULOS[m]); $('.notice', $('.lateral')) && ($('.lateral .notice').textContent = `Atualizado agora · versão ${reg['Versão'] || ''}`); }
+  };
+  act('salvarReg', b => salvar(b));
+  act('voltarLista', () => go(m));
+  form.addEventListener('keydown', ev => { if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 's') { ev.preventDefault(); salvar(); } });
+  act('delReg', async () => {
+    if (!(await confirmar('Mover para a lixeira? Você pode restaurar em Configurações > Lixeira.', { sim: 'Mover para a lixeira' }))) return;
+    if (await tentar('excluirRegistro', m, p.id)) { S.dirty = false; toast('Movido para a lixeira.'); go(m); }
+  });
+  act('compReg', () => dialogoCompartilhar(m, p.id));
+  act('expReg', () => dialogoExportar('exportarRegistro', [m, p.id]));
+  act('verReg', () => dialogoVersoes(m, p.id, campos => {
+    Object.keys(campos).forEach(k => { const i = form.querySelector(`[name="${k}"]`); if (i) i.value = campos[k]; });
+    S.dirty = true; origem = 'Restauração de versão anterior'; cont(); ligarRefs(form);
+  }));
+  act('iaReg', b => {
+    const t = b.dataset.t, dados = lerForm(form);
+    if (t === 'classificar') {
+      iaAcao('classificar', { modulo: m, id: p.id, campos: dados }, { aoAprovar: (r, sel) => {
+        sel.forEach(s => {
+          const i = form.querySelector(`[name="${s.k}"]`); if (!i) return;
+          if (s.k === 'Categoria' || s.k === 'Tipo') { if (![...i.options].some(o => o.value === s.v)) i.add(new Option(s.v, s.v)); i.value = s.v; }
+          else if (s.k === 'Tags') i.value = mesclarLista(i.value, [s.v]).join(', ');
+          else if (s.k === 'Referências') i.value = mesclarLista(i.value, [s.v]).join('; ');
+        });
+        const cat = sel.find(s => s.k === 'Categoria');
+        if (cat && m !== 'diario') { const tipoSel = form.querySelector('[name="Tipo"]'); if (tipoSel) { if (![...tipoSel.options].some(o => o.value === cat.v)) tipoSel.add(new Option(cat.v, cat.v)); tipoSel.value = cat.v; } }
+        S.dirty = true; ligarRefs(form); toast('Sugestões aplicadas no formulário. Clique em Salvar para gravar.');
+      } });
+    } else if (t === 'revisarTexto') {
+      const ta = form.querySelector('[name="Conteúdo"]');
+      iaAcao('revisarTexto', { modulo: m, id: p.id, texto: ta.value }, { aoAprovar: r => { ta.value = r.textoRevisado; origem = 'Revisão da IA aprovada'; S.dirty = true; cont(); toast('Texto revisado no editor. Clique em Salvar; a versão anterior ficará no histórico.'); } });
+    } else if (t === 'organizarEstudo') {
+      iaAcao('organizarEstudo', { id: p.id, campos: dados }, { aoAprovar: r => {
+        const ta = form.querySelector('[name="Conteúdo"]');
+        const txt = r.secoes.map(s => `## ${s.titulo}\n` + s.pontos.map(x => '- ' + x).join('\n') + (s.referencias.length ? '\nReferências: ' + s.referencias.map(x => x.label).join('; ') : '')).join('\n\n');
+        ta.value = (ta.value.trim() ? ta.value.trim() + '\n\n— Estrutura sugerida —\n\n' : '') + txt;
+        const rf = form.querySelector('[name="Referências"]');
+        if (rf) rf.value = mesclarLista(rf.value, [].concat(...r.secoes.map(s => s.referencias.map(x => x.label)))).join('; ');
+        origem = 'Organização da IA aprovada'; S.dirty = true; cont(); ligarRefs(form); toast('Estrutura inserida no estudo. Revise e salve.');
+      } });
+    }
+  });
+}
+
+/* ============================ MEUS ESCRITOS ============================ */
+
+PAGES.escritos = async (p, tok) => {
+  if (p.capitulo) return editorCapitulo(p, tok);
+  if (p.projeto) return paginaProjeto(p, tok);
+  const [pr, caps] = await Promise.all([api('listarRegistros', 'projetos', {}), api('listarRegistros', 'escritos', {})]);
+  if (!vivo(tok)) return;
+  const n = {}, pal = {};
+  caps.itens.forEach(c => { n[c.ProjetoId] = (n[c.ProjetoId] || 0) + 1; });
+  $('#content').innerHTML = `<div class="toolbar"><p class="muted grow" style="margin:0">Desenvolva livros e textos por capítulos, com histórico de versões e revisão que preserva a sua voz.</p><button class="btn" data-act="novoProj">＋ Novo projeto</button></div>
+    ${pr.itens.length ? `<div class="cards">${pr.itens.map(x => `<div class="item" data-act="abrirProj" data-id="${esc(x.ID)}"><h4>✎ ${esc(x._titulo)}</h4><div class="meta">${n[x.ID] || 0} capítulo(s) · ${esc(x['Situação'] || 'Em andamento')}</div><p>${esc(x['Descrição'] || '')}</p></div>`).join('')}</div>` : '<div class="empty">Crie seu primeiro projeto, por exemplo o livro <b>Entre o Medo e a Fé</b>.</div>'}`;
+  act('abrirProj', el => go('escritos', { projeto: el.dataset.id }));
+  act('novoProj', () => dialogoProjeto(null));
+};
+
+function dialogoProjeto(proj) {
+  proj = proj || {};
+  openModal(`<h2>${proj.ID ? 'Editar projeto' : 'Novo projeto de escrita'}</h2><form id="pjForm"><div class="formgrid">
+    <div class="field full"><label>Título *</label><input name="Título" required value="${esc(proj['Título'] || '')}" placeholder="Ex.: Entre o Medo e a Fé" autofocus></div>
+    <div class="field full"><label>Descrição / propósito</label><textarea name="Descrição">${esc(proj['Descrição'] || '')}</textarea></div>
+    <div class="field"><label>Situação</label><select name="Situação">${['Em andamento','Em revisão','Concluído','Pausado'].map(o => `<option ${proj['Situação'] === o ? 'selected' : ''}>${o}</option>`).join('')}</select></div></div>
+    <div class="actions">${proj.ID ? '<button type="button" class="btn danger" data-act="pjDel">Mover para a lixeira</button>' : ''}<span class="spacer"></span><button type="button" class="btn ghost" data-act="fecharModal">Cancelar</button><button class="btn" id="pjSalvar">Salvar</button></div></form>`);
+  $('#pjForm').onsubmit = async ev => {
+    ev.preventDefault();
+    const d = lerForm(ev.target); if (proj.ID) d.ID = proj.ID;
+    const r = await ocupado($('#pjSalvar'), tentar('salvarRegistro', 'projetos', d), 'Salvando...');
+    if (r) { closeModal(); toast('Projeto salvo.'); go('escritos', { projeto: r.registro.ID }); }
+  };
+  act('pjDel', async () => { if (await confirmar('Mover o projeto para a lixeira? Os capítulos continuam guardados.', { sim: 'Mover' })) { if (await tentar('excluirRegistro', 'projetos', proj.ID)) { closeModal(); go('escritos'); } } });
+}
+
+async function paginaProjeto(p, tok) {
+  const [pr, caps] = await Promise.all([api('obterRegistro', 'projetos', p.projeto), api('listarRegistros', 'escritos', { ProjetoId: p.projeto })]);
+  if (!vivo(tok)) return;
+  const proj = pr.registro;
+  setTitulo(proj._titulo, 'Meus Escritos');
+  let lista = caps.itens;
+  const total = lista.reduce((s, c) => s + palavras(c['Conteúdo']), 0);
+  const render = () => {
+    $('#content').innerHTML = `<button class="voltar" data-act="nav" data-page="escritos">‹ Meus Escritos</button>
+    <div class="editor"><div class="panel"><div class="panelhead"><h3>Capítulos</h3><button class="btn" data-act="novoCap">＋ Novo capítulo</button></div>
+      ${lista.length ? lista.map((c, i) => `<div class="linha"><b style="min-width:28px;color:var(--gold-text)">${i + 1}</b><div class="grow" style="cursor:pointer" data-act="abrirCap" data-id="${esc(c.ID)}"><strong>${esc(c['Título'])}</strong><span class="muted small">${esc(c['Situação'] || 'Rascunho')} · atualizado ${esc(fmtData(c.AtualizadoEm))}${c._parcial ? '' : ' · ' + palavras(c['Conteúdo']) + ' palavras'}</span></div>
+        <button class="x" data-act="mover" data-i="${i}" data-d="-1" title="Subir" ${i === 0 ? 'disabled' : ''}>↑</button><button class="x" data-act="mover" data-i="${i}" data-d="1" title="Descer" ${i === lista.length - 1 ? 'disabled' : ''}>↓</button></div>`).join('')
+        : '<div class="empty">Nenhum capítulo ainda.</div>'}
+    </div><div class="lateral"><div class="panel">
+      <p class="muted" style="margin-top:0;white-space:pre-wrap">${esc(proj['Descrição'] || 'Sem descrição.')}</p>
+      <p class="small muted">${lista.length} capítulo(s)${total ? ' · ~' + total.toLocaleString('pt-BR') + ' palavras' : ''} · ${esc(proj['Situação'] || 'Em andamento')}</p>
+      <div class="btnrow" style="flex-direction:column;align-items:stretch">
+        <button class="btn sec block" data-act="editProj">Editar projeto</button>
+        <button class="btn sec block" data-act="expLivro">Exportar livro (Doc, PDF, Word)</button>
+        <button class="btn ia block" data-act="iaLivro">✦ Sugestões de estrutura</button></div></div>
+      <div class="panel" id="vincPanel"></div></div></div>`;
+    painelVinculos($('#vincPanel'), 'projetos', p.projeto);
+  };
+  render();
+  act('novoCap', () => go('escritos', { capitulo: 'novo', projeto: p.projeto }));
+  act('abrirCap', el => go('escritos', { capitulo: el.dataset.id, projeto: p.projeto }));
+  act('editProj', () => dialogoProjeto(proj));
+  act('expLivro', () => dialogoExportar('exportarProjeto', [p.projeto]));
+  act('iaLivro', () => iaAcao('estruturarLivro', { projetoId: p.projeto }, { aoAprovar: async r => {
+    const nota = `\n\n— Notas de estrutura (IA, ${new Date().toLocaleDateString('pt-BR')}) —\n${r.visaoGeral}` + ((r.lacunas || []).length ? '\nPossíveis lacunas: ' + r.lacunas.join('; ') : '');
+    const s = await tentar('salvarRegistro', 'projetos', { ID: proj.ID, 'Descrição': String(proj['Descrição'] || '') + nota });
+    if (s) { proj['Descrição'] = s.registro['Descrição']; render(); }
+  } }));
+  act('mover', async b => {
+    const i = Number(b.dataset.i), j = i + Number(b.dataset.d);
+    if (j < 0 || j >= lista.length) return;
+    [lista[i], lista[j]] = [lista[j], lista[i]];
+    render();
+    await tentar('reordenarCapitulos', p.projeto, lista.map(c => c.ID));
+  });
+}
+
+async function editorCapitulo(p, tok) {
+  let cap = { ProjetoId: p.projeto, 'Situação': 'Rascunho' }, versoes = 0;
+  const novo = p.capitulo === 'novo';
+  if (!novo) { const r = await api('obterRegistro', 'escritos', p.capitulo); if (!vivo(tok)) return; cap = r.registro; versoes = r.versoes; }
+  const projId = cap.ProjetoId || p.projeto;
+  setTitulo(novo ? 'Novo capítulo' : cap['Título'], cap.Projeto || 'Meus Escritos');
+  let origem = 'Edição';
+  $('#content').innerHTML = `<button class="voltar" data-act="voltarProj">‹ ${esc(cap.Projeto || 'Projeto')}</button>
+    <div class="editor"><div class="panel"><form id="capForm">
+      <div class="formgrid cap-head"><div class="field"><label>Título do capítulo *</label><input name="Título" required value="${esc(cap['Título'] || '')}" placeholder="Ex.: Quando o medo bateu à porta"></div>
+      <div class="field"><label>Situação</label><select name="Situação">${['Rascunho','Em revisão','Pronto'].map(o => `<option ${cap['Situação'] === o ? 'selected' : ''}>${o}</option>`).join('')}</select></div></div>
+      <div class="field" style="margin-top:12px"><textarea name="Conteúdo" class="escrita" placeholder="Escreva aqui...">${esc(cap['Conteúdo'] || '')}</textarea></div>
+      <div class="contador" id="contador"></div></form></div>
+    <div class="lateral"><div class="panel"><div class="btnrow" style="flex-direction:column;align-items:stretch">
+      <button class="btn block" data-act="salvarCap">Salvar <span class="small" style="opacity:.7">Ctrl+S</span></button>
+      <button class="btn ia block" data-act="iaRev">✦ Revisar preservando meu estilo</button>
+      <input id="iaInstr" placeholder="Pedido para a revisão (opcional): ex. só ortografia" style="font-size:12px">
+      <p class="muted small" style="margin:0">Se você selecionar um trecho, só ele será revisado.</p>
+      ${novo ? '' : `<div class="btnrow" style="justify-content:space-between"><button class="btn sm sec" data-act="capVers">Versões (${versoes})</button><button class="btn sm sec" data-act="capComp">Compartilhar</button><button class="btn sm sec" data-act="capExp">Exportar</button><button class="btn sm danger" data-act="capDel">Excluir</button></div>`}
+    </div>${novo ? '' : `<p class="notice" id="capInfo" style="margin:10px 0 0">Versão ${esc(cap['Versão'] || 1)} · atualizado ${esc(fmtDataHora(cap.AtualizadoEm))}</p>`}</div>
+    <div class="panel" id="vincPanel"></div></div></div>`;
+  const form = $('#capForm'), ta = form.querySelector('textarea');
+  marcarSujo(form);
+  const cont = () => { const w = palavras(ta.value); $('#contador').innerHTML = `<span>${w.toLocaleString('pt-BR')} palavras</span><span>~${Math.max(1, Math.round(w / 230))} min de leitura</span><span>${ta.value.length.toLocaleString('pt-BR')} / 49.000 caracteres</span>`; };
+  ta.addEventListener('input', cont); cont();
+  painelVinculos($('#vincPanel'), 'escritos', novo ? null : p.capitulo);
+  const salvar = async () => {
+    const d = lerForm(form);
+    if (!d['Título'].trim()) return toast('Dê um título ao capítulo.', 'error');
+    d.ProjetoId = projId; if (!novo) d.ID = p.capitulo; d._origem = origem;
+    const r = await ocupado($('[data-act="salvarCap"]'), tentar('salvarRegistro', 'escritos', d), 'Salvando...');
+    if (!r) return;
+    S.dirty = false; origem = 'Edição'; toast('Capítulo salvo.');
+    if (novo) go('escritos', { capitulo: r.registro.ID, projeto: projId });
+    else if ($('#capInfo')) $('#capInfo').textContent = `Versão ${r.registro['Versão']} · atualizado agora`;
+  };
+  act('salvarCap', salvar);
+  form.addEventListener('keydown', ev => { if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 's') { ev.preventDefault(); salvar(); } });
+  act('voltarProj', () => go('escritos', { projeto: projId }));
+  act('iaRev', () => {
+    const a = ta.selectionStart, b = ta.selectionEnd, trecho = b > a;
+    const texto = trecho ? ta.value.slice(a, b) : ta.value;
+    iaAcao('revisarTexto', { modulo: 'escritos', id: novo ? '' : p.capitulo, texto, instrucao: $('#iaInstr').value }, { aoAprovar: r => {
+      ta.value = trecho ? ta.value.slice(0, a) + r.textoRevisado + ta.value.slice(b) : r.textoRevisado;
+      origem = 'Revisão da IA aprovada'; S.dirty = true; cont();
+      toast('Revisão aplicada no editor. Clique em Salvar; a versão anterior ficará guardada.');
+    } });
+  });
+  act('capVers', () => dialogoVersoes('escritos', p.capitulo, c => { form.querySelector('[name="Título"]').value = c['Título']; ta.value = c['Conteúdo']; origem = 'Restauração de versão anterior'; S.dirty = true; cont(); }));
+  act('capComp', () => dialogoCompartilhar('escritos', p.capitulo));
+  act('capExp', () => dialogoExportar('exportarRegistro', ['escritos', p.capitulo]));
+  act('capDel', async () => { if (await confirmar('Mover este capítulo para a lixeira?', { sim: 'Mover' })) { if (await tentar('excluirRegistro', 'escritos', p.capitulo)) { S.dirty = false; go('escritos', { projeto: projId }); } } });
+}
+
+/* ============================== TESTEMUNHOS ============================== */
+
+const DURACOES = ['5', '15', '30', '40'];
+
+PAGES.testemunhos = async (p, tok) => {
+  if (p.id || p.novo) return editorTestemunho(p, tok);
+  const r = await api('listarRegistros', 'testemunhos', {});
+  if (!vivo(tok)) return;
+  $('#content').innerHTML = `<div class="toolbar"><p class="muted grow" style="margin:0">Registre experiências, organize em ordem cronológica e prepare roteiros de 5, 15, 30 e 40 minutos.</p><button class="btn" data-act="novoTest">＋ Novo testemunho</button></div>
+    ${r.itens.length ? `<div class="cards">${r.itens.map(x => { let n = 0, rt = 0; try { n = JSON.parse(x['Experiências'] || '[]').length; rt = Object.values(JSON.parse(x.Roteiros || '{}')).filter(Boolean).length; } catch (e) {} return `<div class="item" data-act="abrirTest" data-id="${esc(x.ID)}"><h4>☼ ${esc(x._titulo)}</h4><div class="meta">${n} experiência(s) · ${rt} roteiro(s)</div><p>${esc(x.Resumo || '')}</p></div>`; }).join('')}</div>` : '<div class="empty">Nenhum testemunho ainda.</div>'}`;
+  act('novoTest', () => go('testemunhos', { novo: 1 }));
+  act('abrirTest', el => go('testemunhos', { id: el.dataset.id }));
+};
+
+async function editorTestemunho(p, tok) {
+  let t = {}, versoes = 0;
+  if (p.id) { const r = await api('obterRegistro', 'testemunhos', p.id); if (!vivo(tok)) return; t = r.registro; versoes = r.versoes; }
+  let exps = []; let rots = {};
+  try { exps = JSON.parse(t['Experiências'] || '[]'); } catch (e) { exps = []; }
+  try { rots = JSON.parse(t.Roteiros || '{}'); } catch (e) { rots = {}; }
+  if (!Object.keys(rots).length && t.Roteiro) rots[String(t['DuraçãoMin'] || 15)] = t.Roteiro; // dados da versão antiga
+  let dur = DURACOES.find(d => String(rots[d] || '').trim()) || '15', origem = 'Edição';
+  setTitulo(p.id ? t._titulo : 'Novo testemunho', 'Testemunhos');
+  $('#content').innerHTML = `<button class="voltar" data-act="nav" data-page="testemunhos">‹ Testemunhos</button>
+  <div class="editor"><div>
+    <div class="panel"><form id="tForm"><div class="formgrid">
+      <div class="field full"><label>Título *</label><input name="Título" required value="${esc(t['Título'] || '')}" placeholder="Ex.: Como Deus me sustentou no medo"></div>
+      <div class="field full"><label>Resumo</label><textarea name="Resumo">${esc(t.Resumo || '')}</textarea></div>
+      <div class="field full"><label>Referências bíblicas</label>${campoRefs('Referências', t['Referências'])}</div>
+      <div class="field full"><label>Etiquetas</label><input name="Tags" value="${esc(t.Tags || '')}"></div></div></form></div>
+    <div class="panel"><div class="panelhead"><h3>Experiências</h3><div class="btnrow"><button class="btn sm ghost" data-act="ordenarExp">Ordenar por data</button><button class="btn sm sec" data-act="addExp">＋ Experiência</button></div></div><div id="exps"></div></div>
+    <div class="panel"><div class="panelhead"><h3>Roteiros</h3><span class="muted small" id="rotInfo"></span></div>
+      <div class="tabs">${DURACOES.map(d => `<button class="${d === dur ? 'on' : ''}" data-act="durTab" data-d="${d}">${d} min</button>`).join('')}</div>
+      <textarea id="rotTxt" class="big" placeholder="Escreva o roteiro ou gere um esboço com a IA a partir das experiências."></textarea>
+      <div class="btnrow" style="margin-top:10px"><button class="btn ia" data-act="iaEsboco">✦ Gerar esboço para <span id="durLbl">${dur}</span> min</button>${p.id ? '<button class="btn sec" data-act="expRot">Exportar roteiro</button><button class="btn sec" data-act="compRot">Compartilhar roteiro</button>' : ''}</div></div>
+  </div>
+  <div class="lateral"><div class="panel"><div class="btnrow" style="flex-direction:column;align-items:stretch">
+    <button class="btn block" data-act="salvarT">Salvar <span class="small" style="opacity:.7">Ctrl+S</span></button>
+    ${p.id ? `<div class="btnrow" style="justify-content:space-between"><button class="btn sm sec" data-act="versT">Versões (${versoes})</button><button class="btn sm sec" data-act="compT">Compartilhar tudo</button><button class="btn sm danger" data-act="delT">Excluir</button></div>` : ''}
+  </div></div><div class="panel" id="vincPanel"></div></div></div>`;
+  const form = $('#tForm');
+  marcarSujo(form); ligarRefs(form);
+  const rot = $('#rotTxt');
+  const infoRot = () => { const w = palavras(rot.value); $('#rotInfo').textContent = w ? `${w} palavras ≈ ${Math.round(w / 130)} min falando (130 palavras/min)` : ''; };
+  const trocarDur = d => { rots[dur] = rot.value; dur = d; rot.value = rots[d] || ''; $$('[data-act="durTab"]').forEach(b => b.classList.toggle('on', b.dataset.d === d)); $('#durLbl').textContent = d; infoRot(); };
+  rot.value = rots[dur] || ''; infoRot();
+  rot.addEventListener('input', () => { S.dirty = true; infoRot(); });
+  const renderExps = () => {
+    $('#exps').innerHTML = exps.length ? exps.map((e, i) => `<div class="exp"><div class="formgrid">
+      <div class="field"><label>Data</label><input type="date" data-e="${i}" data-k="data" value="${esc(e.data || '')}"></div>
+      <div class="field"><label>O que aconteceu</label><input data-e="${i}" data-k="titulo" value="${esc(e.titulo || '')}"></div>
+      <div class="field full"><label>Detalhes</label><textarea data-e="${i}" data-k="descricao">${esc(e.descricao || '')}</textarea></div>
+      <div class="field full"><label>Passagens ligadas a este momento</label><input data-e="${i}" data-k="referencias" value="${esc(e.referencias || '')}" placeholder="Ex.: Sl 23:4"></div></div>
+      <div class="btnrow" style="justify-content:flex-end"><button class="btn sm ghost" data-act="rmExp" data-i="${i}">Remover</button></div></div>`).join('') : '<div class="empty">Acrescente os acontecimentos da sua história. Eles alimentam os roteiros.</div>';
+    $$('[data-e]').forEach(inp => inp.addEventListener('input', () => { exps[inp.dataset.e][inp.dataset.k] = inp.value; S.dirty = true; }));
+  };
+  renderExps();
+  painelVinculos($('#vincPanel'), 'testemunhos', p.id);
+  const coletar = () => { rots[dur] = rot.value; const d = lerForm(form); d['Experiências'] = JSON.stringify(exps); d.Roteiros = JSON.stringify(rots); return d; };
+  const salvar = async () => {
+    const d = coletar();
+    if (!String(d['Título']).trim()) return toast('Dê um título ao testemunho.', 'error');
+    if (p.id) d.ID = p.id; d._origem = origem;
+    const r = await ocupado($('[data-act="salvarT"]'), tentar('salvarRegistro', 'testemunhos', d), 'Salvando...');
+    if (!r) return;
+    S.dirty = false; origem = 'Edição'; toast('Testemunho salvo.');
+    if (!p.id) go('testemunhos', { id: r.registro.ID });
+  };
+  act('salvarT', salvar);
+  $('#content').addEventListener('keydown', ev => { if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 's') { ev.preventDefault(); salvar(); } });
+  act('durTab', b => trocarDur(b.dataset.d));
+  act('addExp', () => { exps.push({ data: '', titulo: '', descricao: '', referencias: '' }); renderExps(); S.dirty = true; });
+  act('rmExp', async b => { if (await confirmar('Remover esta experiência do testemunho? (Ao salvar, a versão anterior fica no histórico.)', { sim: 'Remover' })) { exps.splice(Number(b.dataset.i), 1); renderExps(); S.dirty = true; } });
+  act('ordenarExp', () => { exps.sort((a, b) => String(a.data || '9999').localeCompare(String(b.data || '9999'))); renderExps(); S.dirty = true; });
+  act('iaEsboco', () => {
+    const d = coletar();
+    iaAcao('esbocoTestemunho', { id: p.id, duracao: dur, campos: d }, { aoAprovar: r => {
+      rot.value = r.roteiro; rots[dur] = r.roteiro; origem = 'Esboço da IA aprovado'; S.dirty = true; infoRot();
+      toast('Roteiro colocado no editor. Complete os trechos [completar] e salve.');
+    } });
+  });
+  act('expRot', () => dialogoExportar('exportarRegistro', ['testemunhos', p.id, { duracao: dur }]));
+  act('compRot', () => dialogoCompartilhar('testemunhos', p.id, { duracao: dur }));
+  act('compT', () => dialogoCompartilhar('testemunhos', p.id));
+  act('versT', () => dialogoVersoes('testemunhos', p.id, c => {
+    ['Título', 'Resumo', 'Referências', 'Tags'].forEach(k => { const i = form.querySelector(`[name="${k}"]`); if (i && c[k] !== undefined) i.value = c[k]; });
+    try { exps = JSON.parse(c['Experiências'] || '[]'); } catch (e) { exps = []; }
+    try { rots = JSON.parse(c.Roteiros || '{}'); } catch (e) { rots = {}; }
+    rot.value = rots[dur] || ''; renderExps(); infoRot(); origem = 'Restauração de versão anterior'; S.dirty = true;
+  }));
+  act('delT', async () => { if (await confirmar('Mover este testemunho para a lixeira?', { sim: 'Mover' })) { if (await tentar('excluirRegistro', 'testemunhos', p.id)) { S.dirty = false; go('testemunhos'); } } });
+}
+
+/* ============================ ASSISTENTE IA ============================ */
+
+PAGES.assistente = async (p, tok) => {
+  const ia = S.boot.ia;
+  const aba = p.aba || 'ferramentas';
+  $('#content').innerHTML = `${ia.ativa ? '' : `<div class="aviso" style="margin-bottom:16px">A IA está ${ia.chave ? 'desligada' : 'sem chave configurada'}. <a href="#" data-act="nav" data-page="config" data-params='{"secao":"ia"}'>Abrir configurações</a></div>`}
+    <div class="tabs"><button class="${aba === 'ferramentas' ? 'on' : ''}" data-act="iaAba" data-a="ferramentas">Ferramentas</button><button class="${aba === 'historico' ? 'on' : ''}" data-act="iaAba" data-a="historico">Sugestões e decisões</button></div>
+    <div id="iaCorpo"></div>`;
+  act('iaAba', b => go('assistente', { aba: b.dataset.a }));
+  const corpo = $('#iaCorpo');
+  if (aba === 'ferramentas') {
+    corpo.innerHTML = `<p class="muted" style="margin-top:0">A IA também está dentro de cada módulo (botões ✦). Aqui ficam as ferramentas gerais.</p>
+    <div class="grid g2">
+      <div class="panel"><h3 style="margin-top:0">Pergunte sobre seus registros</h3><p class="muted small">Ex.: "Em que momentos escrevi sobre medo e como Deus respondeu?"</p>
+        <textarea id="iaPerg" style="min-height:70px"></textarea><div class="btnrow" style="margin-top:8px"><button class="btn ia" data-act="iaPerg">✦ Perguntar</button></div></div>
+      <div class="panel"><h3 style="margin-top:0">Explicar uma passagem</h3><p class="muted small">Contexto, explicação e leituras possíveis, com o texto da sua versão.</p>
+        <input id="iaRef" placeholder="Ex.: Romanos 8:28"><div class="btnrow" style="margin-top:8px"><button class="btn ia" data-act="iaExp">✦ Explicar</button></div>
+        <hr><h3 style="margin:0 0 8px;font-size:14px">Comparar passagens</h3><input id="iaComp" placeholder="Ex.: Jo 3:16; Rm 5:8"><div class="btnrow" style="margin-top:8px"><button class="btn ia" data-act="iaComp">✦ Comparar</button></div></div>
+      <div class="panel"><h3 style="margin-top:0">Plano de leitura</h3><div class="formgrid"><div class="field full"><label>Objetivo</label><input id="iaObj" placeholder="Ex.: conhecer os Evangelhos; atravessar um tempo de ansiedade"></div>
+        <div class="field"><label>Dias</label><input id="iaDias" type="number" min="1" max="90" value="30"></div><div class="field"><label>Capítulos por dia</label><input id="iaCpd" type="number" min="1" max="10" value="2"></div></div>
+        <div class="btnrow" style="margin-top:8px"><button class="btn ia" data-act="iaPlano">✦ Sugerir plano</button></div></div>
+      <div class="panel"><h3 style="margin-top:0">Buscar por significado</h3><p class="muted small">Encontra registros com ideias parecidas, mesmo usando outras palavras.</p>
+        <input id="iaSem" placeholder="Ex.: momentos em que senti paz depois de uma perda"><div class="btnrow" style="margin-top:8px"><button class="btn ia" data-act="iaSem">✦ Buscar</button><span class="muted small">${ia.indice.indexados} registro(s) no índice · <a href="#" data-act="nav" data-page="config" data-params='{"secao":"ia"}'>atualizar</a></span></div></div>
+    </div>`;
+    act('iaPerg', () => iaAcao('perguntar', { pergunta: $('#iaPerg').value }, { rotuloAprovar: 'Marcar como útil' }));
+    act('iaExp', () => iaAcao('explicar', { ref: $('#iaRef').value }, { aoAprovar: r => salvarComoEstudo(`Explicação: ${r.ref.label}`, r.ref.label, [
+      '## Contexto', r.contexto, '## Explicação', r.explicacao, '## Leituras possíveis', ...r.interpretacoes.map(i => `- ${i.perspectiva}: ${i.resumo}`),
+      '## Para refletir', r.reflexao, ...(r.perguntas || []).map(q => '- ' + q), '', '(Organizado com ajuda da IA e aprovado por mim.)'].join('\n'), r.relacionadas.map(x => x.label)) }));
+    act('iaComp', () => iaAcao('comparar', { refs: $('#iaComp').value }, { aoAprovar: r => salvarComoEstudo('Comparação: ' + $('#iaComp').value, $('#iaComp').value, ['## Em comum', ...(r.emComum || []).map(x => '- ' + x), '## Diferenças', ...(r.diferencas || []).map(x => '- ' + x), '## Observações', r.observacoes || ''].join('\n'), []) }));
+    act('iaPlano', () => iaAcao('planoLeitura', { objetivo: $('#iaObj').value, dias: $('#iaDias').value, capitulosPorDia: $('#iaCpd').value }, { aoAprovar: r => salvarComoEstudo(r.titulo, '', [r.descricao, '', ...r.dias.map(d => `Dia ${d.dia}: ${d.leituras.map(x => x.label).join('; ')}${d.foco ? ' — ' + d.foco : ''}`)].join('\n'), [].concat(...r.dias.map(d => d.leituras.map(x => x.label))).slice(0, 40), 'Tema') }));
+    act('iaSem', () => go('busca', { q: $('#iaSem').value, modo: 'significado', biblia: false }));
+  } else {
+    const lista = await tentar('listarSugestoes', '') || [];
+    if (!vivo(tok)) return;
+    const cor = { Pendente: 'warn', Aprovada: '', Rejeitada: '' };
+    corpo.innerHTML = `<div class="panel"><p class="muted small" style="margin-top:0">Todas as sugestões ficam registradas com a sua decisão. As pendentes podem ser revisadas aqui ou dentro do próprio registro.</p>
+      ${lista.length ? lista.map(s => `<div class="linha"><span class="tag-ia">${esc(IA_ROTULOS[s.tipo] || s.tipo)}</span><div class="grow"><span class="muted small">${esc(fmtDataHora(s.criadoEm))}${s.modulo ? ' · ' + esc(ROTULOS[s.modulo] || s.modulo) : ''}</span></div>
+        <span class="chip ${cor[s.status]}">${esc(s.status)}</span>${s.registroId && MOD[s.modulo] ? `<button class="btn sm ghost" data-act="abrir" data-tipo="${esc(s.modulo)}" data-id="${esc(s.registroId)}">Abrir registro</button>` : ''}
+        <button class="btn sm sec" data-act="verSug" data-id="${esc(s.id)}">Ver</button></div>`).join('') : '<div class="empty">Nenhuma sugestão ainda.</div>'}</div>`;
+    act('verSug', b => {
+      const s = lista.find(x => x.id === b.dataset.id);
+      const ren = IA_RENDER[s.tipo];
+      openModal(`<h2>${esc(IA_ROTULOS[s.tipo] || s.tipo)} <span class="chip">${esc(s.status)}</span></h2>${s.resultado && ren && s.tipo !== 'revisarTexto' ? ren(s.resultado, {}) : `<pre style="white-space:pre-wrap">${esc(JSON.stringify(s.resultado, null, 2))}</pre>`}
+        <div class="actions">${s.status === 'Pendente' ? '<button class="btn ghost" data-act="sugRej">Rejeitar</button>' : ''}<span class="spacer"></span><button class="btn" data-act="fecharModal">Fechar</button></div>`, { tamanho: 'wide' });
+      $$('[data-sel]').forEach(c => c.disabled = true);
+      act('sugRej', async () => { if (await tentar('iaDecidir', s.id, 'Rejeitada')) { closeModal(); atualizarBadgeIA(); go('assistente', { aba: 'historico' }); } });
+    });
+  }
+};
+
+async function salvarComoEstudo(titulo, tema, conteudo, refs, tipo) {
+  const r = await tentar('salvarRegistro', 'estudos', { 'Título': titulo, Tipo: tipo || 'Passagem', Tema: tema, 'Conteúdo': conteudo, 'Referências': (refs || []).join('; '), Andamento: 'Em andamento' });
+  if (r) { toast('Salvo em Estudos Bíblicos.'); go('estudos', { id: r.registro.ID }); }
+}
+</script>

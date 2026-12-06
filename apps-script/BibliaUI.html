@@ -1,0 +1,287 @@
+<script>
+/* =====================================================================
+   PEQUENO DOM — Bíblia
+   Leitura (NVI via YouVersion ou Bíblia Livre), seleção de versículos,
+   favoritos, destaques, anotações, coleções, vínculos, IA e progresso.
+   ===================================================================== */
+
+const BIB = { code: null, cap: null, sel: new Set(), marcas: [], versos: [] };
+const CORES = ['amarelo', 'azul', 'verde', 'rosa'];
+const livroDe = code => S.boot.livros.find(l => l.c === code);
+
+function refDeId(id) {
+  const m = String(id || '').match(/^([1-3]?[A-Z]{2,3})\.(\d+)(?:\.(\d+))?/);
+  return m ? { code: m[1], cap: Number(m[2]), v: m[3] ? Number(m[3]) : null } : null;
+}
+
+PAGES.biblia = async (p, tok) => {
+  if (!S.boot.biblia.fonte) {
+    $('#content').innerHTML = `<div class="panel"><h3 style="margin-top:0">Vamos configurar a Bíblia</h3>
+      <p class="muted" style="line-height:1.6">Para ler a <b>NVI</b> no Pequeno Dom é preciso uma chave gratuita da YouVersion Platform, que fornece o texto licenciado. Também é possível usar a Bíblia Livre (licença aberta).</p>
+      <button class="btn" data-act="nav" data-page="config" data-params='{"secao":"biblia"}'>Configurar agora</button></div>`;
+    return;
+  }
+  const aba = p.aba || 'ler';
+  const abas = [['ler', 'Ler'], ['marcadas', 'Favoritos e destaques'], ['anotacoes', 'Anotações'], ['colecoes', 'Coleções'], ['progresso', 'Progresso']];
+  $('#content').innerHTML = `<div class="tabs">${abas.map(([k, l]) => `<button class="${aba === k ? 'on' : ''}" data-act="bAba" data-a="${k}">${l}</button>`).join('')}</div><div id="bCorpo"></div>`;
+  act('bAba', b => go('biblia', { aba: b.dataset.a }));
+  if (aba === 'ler') return bibliaLer(p, tok);
+  if (aba === 'marcadas') return bibliaMarcadas(tok);
+  if (aba === 'anotacoes') return bibliaAnotacoes(tok);
+  if (aba === 'colecoes') return p.colecao ? bibliaColecao(p.colecao, tok) : bibliaColecoes(tok);
+  if (aba === 'progresso') return bibliaProgresso(tok);
+};
+
+/* ------------------------------- LER ------------------------------- */
+
+async function bibliaLer(p, tok) {
+  let alvo = refDeId(p.ref);
+  if (!alvo && !BIB.code) {
+    try { const pr = await api('progressoLeitura'); if (pr.continuar) alvo = { code: pr.continuar.code, cap: pr.continuar.cap }; } catch (e) { /* usa o padrão */ }
+  }
+  if (alvo) { BIB.code = alvo.code; BIB.cap = alvo.cap; }
+  if (!BIB.code) { BIB.code = 'JHN'; BIB.cap = 1; }
+  BIB.sel = new Set();
+  const l = livroDe(BIB.code);
+  const at = S.boot.livros.slice(0, 39), nt = S.boot.livros.slice(39);
+  const opt = x => `<option value="${x.c}" ${x.c === BIB.code ? 'selected' : ''}>${esc(x.n)}</option>`;
+  $('#bCorpo').innerHTML = `<div class="bib-top">
+      <select id="bLivro"><optgroup label="Antigo Testamento">${at.map(opt).join('')}</optgroup><optgroup label="Novo Testamento">${nt.map(opt).join('')}</optgroup></select>
+      <select id="bCap">${Array.from({ length: l.k }, (_, i) => `<option ${i + 1 === BIB.cap ? 'selected' : ''}>${i + 1}</option>`).join('')}</select>
+      <button class="btn sec" data-act="bMov" data-d="-1" aria-label="Capítulo anterior">‹</button><button class="btn sec" data-act="bMov" data-d="1" aria-label="Próximo capítulo">›</button>
+      <button class="btn ghost" id="bLido" data-act="bLido">Marcar como lido</button>
+      <form id="bBusca" style="flex:1;min-width:200px"><input id="bq" placeholder="Ir para (Rm 8:28) ou buscar palavras..."></form></div>
+    <div class="leitura" id="bTexto"><div class="loading"><span class="spinner"></span> Abrindo ${esc(l.n)} ${BIB.cap}...</div></div>
+    <div id="barraVerso"></div>`;
+  $('#bLivro').onchange = e => { go('biblia', { ref: e.target.value + '.1' }); };
+  $('#bCap').onchange = e => { go('biblia', { ref: BIB.code + '.' + e.target.value }); };
+  act('bMov', b => moverCapitulo(Number(b.dataset.d)));
+  $('#bBusca').onsubmit = async ev => {
+    ev.preventDefault();
+    const q = $('#bq').value.trim(); if (!q) return;
+    const r = await tentar('validarReferencias', q);
+    if (r && r.refs.length && !r.invalidas.length) go('biblia', { ref: r.refs[0].id });
+    else go('busca', { q, modo: 'palavras' });
+  };
+  act('bLido', async b => { const r = await ocupado(b, tentar('marcarCapituloLido', BIB.code, BIB.cap), 'Marcando...'); if (r) { b.textContent = 'Lido ✓'; b.classList.replace('ghost', 'sec'); toast(`Capítulo marcado como lido. ${r.lidos} de ${r.total} (${r.pct}%).`); } });
+
+  let cap;
+  try { cap = await api('lerCapitulo', BIB.code, BIB.cap); }
+  catch (e) { if (vivo(tok)) $('#bTexto').innerHTML = `<div class="empty">${esc(msgErro(e))}</div>`; return; }
+  if (!vivo(tok)) return;
+  BIB.marcas = cap.marcas; BIB.versos = cap.versos;
+  if (cap.lido) { $('#bLido').textContent = 'Lido ✓'; $('#bLido').classList.replace('ghost', 'sec'); }
+  desenharCapitulo(cap);
+  if (alvo && alvo.v) {
+    const el = $(`.verso[data-v="${alvo.v}"]`);
+    if (el) { el.scrollIntoView({ block: 'center' }); alternarVerso(alvo.v); }
+  }
+}
+
+function desenharCapitulo(cap) {
+  const porV = {};
+  BIB.marcas.forEach(m => { (porV[m.v] = porV[m.v] || []).push(m); });
+  const unico = cap.versos.length === 1 && cap.versos[0].v === 0;
+  $('#bTexto').innerHTML = `<h2>${esc(cap.nome)} ${cap.cap}</h2>
+    ${unico ? `<p class="aviso small">Não foi possível separar os versículos deste capítulo automaticamente. Em Configurações > Bíblia, use "Testar leitura" e me envie o resultado.</p><p class="serif" style="font-size:18px;line-height:1.85">${esc(cap.versos[0].t)}</p>` :
+    cap.versos.map(v => {
+      const ms = porV[v.v] || [];
+      const dest = ms.find(m => m.tipo === 'destaque');
+      const fav = ms.some(m => m.tipo === 'favorito');
+      const nota = ms.find(m => m.tipo === 'anotacao');
+      return `<div class="verso ${dest ? 'hl-' + esc(dest.cor || 'amarelo') : ''} ${BIB.sel.has(v.v) ? 'sel' : ''}" data-v="${v.v}" tabindex="0"><sup>${v.v}</sup>${esc(v.t)}<span class="marcas">${fav ? ' ★' : ''}${nota ? ` <span title="${esc(nota.anotacao)}">✐</span>` : ''}</span></div>`;
+    }).join('')}
+    <p class="atribuicao">${esc(cap.atribuicao)}</p>`;
+  $$('.verso').forEach(el => {
+    el.onclick = () => alternarVerso(Number(el.dataset.v));
+    el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); alternarVerso(Number(el.dataset.v)); } };
+  });
+}
+
+function moverCapitulo(d) {
+  const idx = S.boot.livros.findIndex(x => x.c === BIB.code);
+  let code = BIB.code, cap = BIB.cap + d;
+  if (cap < 1) { if (idx === 0) return; code = S.boot.livros[idx - 1].c; cap = S.boot.livros[idx - 1].k; }
+  if (cap > livroDe(code).k) { if (idx === S.boot.livros.length - 1) return; code = S.boot.livros[idx + 1].c; cap = 1; }
+  go('biblia', { ref: code + '.' + cap });
+}
+document.addEventListener('keydown', e => {
+  if (S.page !== 'biblia' || (S.params.aba && S.params.aba !== 'ler') || /input|textarea|select/i.test(e.target.tagName) || $('#modal').classList.contains('open')) return;
+  if (e.key === 'ArrowLeft') moverCapitulo(-1);
+  if (e.key === 'ArrowRight') moverCapitulo(1);
+});
+
+function alternarVerso(v) {
+  if (BIB.sel.has(v)) BIB.sel.delete(v); else BIB.sel.add(v);
+  $$('.verso').forEach(el => el.classList.toggle('sel', BIB.sel.has(Number(el.dataset.v))));
+  barraVerso();
+}
+
+/** Referências da seleção: intervalos contínuos viram "3:16-18". */
+function refsSelecao() {
+  const vs = Array.from(BIB.sel).sort((a, b) => a - b);
+  const grupos = [];
+  vs.forEach(v => { const g = grupos[grupos.length - 1]; if (g && v === g[1] + 1) g[1] = v; else grupos.push([v, v]); });
+  const l = livroDe(BIB.code);
+  return grupos.map(([a, b]) => ({ id: `${BIB.code}.${BIB.cap}.${a}${b > a ? '-' + b : ''}`, label: `${l.n} ${BIB.cap}:${a}${b > a ? '-' + b : ''}` }));
+}
+
+function barraVerso() {
+  const el = $('#barraVerso');
+  if (!el) return;
+  if (!BIB.sel.size) { el.innerHTML = ''; return; }
+  const refs = refsSelecao();
+  el.innerHTML = `<div class="barra-verso"><span class="chip gold">${esc(refs.map(r => r.label).join('; '))}</span>
+    <button class="btn sm sec" data-act="vFav">★ Favoritar</button>
+    ${CORES.map(c => `<button class="cor" style="background:var(--hl-${c})" data-act="vCor" data-c="${c}" title="Destacar em ${c}"></button>`).join('')}<button class="btn sm ghost" data-act="vCor" data-c="" title="Remover destaque">✕</button>
+    <button class="btn sm sec" data-act="vNota">✐ Anotar</button><button class="btn sm sec" data-act="vCol">❖ Coleção</button><button class="btn sm sec" data-act="vVinc">⟷ Conectar</button>
+    <button class="btn sm sec" data-act="vMestres">❝ Mestres</button><button class="btn sm ia" data-act="vIA">✦ Explicar</button><button class="btn sm ghost" data-act="vCopiar">Copiar</button><button class="btn sm ghost" data-act="vLimpar">Fechar</button></div>`;
+  const vs = () => Array.from(BIB.sel);
+  const marca = (v, tipo) => BIB.marcas.find(m => m.v === v && m.tipo === tipo);
+  const recarregar = async () => { BIB.sel.clear(); const cap = await tentar('lerCapitulo', BIB.code, BIB.cap); if (cap) { BIB.marcas = cap.marcas; desenharCapitulo(cap); } barraVerso(); };
+  act('vLimpar', () => { BIB.sel.clear(); $$('.verso').forEach(e => e.classList.remove('sel')); barraVerso(); });
+  act('vFav', async b => {
+    const todos = vs().every(v => marca(v, 'favorito'));
+    await ocupado(b, Promise.all(vs().map(v => todos ? api('removerMarcacao', marca(v, 'favorito').id) : api('salvarMarcacao', { Livro: BIB.code, 'Capítulo': BIB.cap, 'Versículo': v, TipoMarca: 'favorito' }))).catch(showError));
+    toast(todos ? 'Removido dos favoritos.' : 'Adicionado aos favoritos.'); recarregar();
+  });
+  act('vCor', async b => {
+    const cor = b.dataset.c;
+    await Promise.all(vs().map(v => cor ? api('salvarMarcacao', { Livro: BIB.code, 'Capítulo': BIB.cap, 'Versículo': v, TipoMarca: 'destaque', Cor: cor })
+      : (marca(v, 'destaque') ? api('removerMarcacao', marca(v, 'destaque').id) : null))).catch(showError);
+    recarregar();
+  });
+  act('vNota', () => {
+    const v0 = vs().sort((a, b) => a - b)[0];
+    const atual = marca(v0, 'anotacao');
+    openModal(`<h2>Anotação · ${esc(refs.map(r => r.label).join('; '))}</h2>
+      <textarea id="nTxt" class="big" style="min-height:180px" autofocus placeholder="O que Deus está falando ao seu coração por meio deste texto?">${esc(atual ? atual.anotacao : '')}</textarea>
+      ${vs().length > 1 ? '<p class="muted small">A anotação ficará ligada ao primeiro versículo selecionado.</p>' : ''}
+      <div class="actions">${atual ? '<button class="btn danger" data-act="nDel">Remover</button>' : ''}<span class="spacer"></span><button class="btn ghost" data-act="fecharModal">Cancelar</button><button class="btn" data-act="nOk">Salvar anotação</button></div>`);
+    act('nOk', async bb => {
+      const t = $('#nTxt').value.trim(); if (!t) return toast('Escreva a anotação.', 'error');
+      if (await ocupado(bb, tentar('salvarMarcacao', { ID: atual ? atual.id : '', Livro: BIB.code, 'Capítulo': BIB.cap, 'Versículo': v0, TipoMarca: 'anotacao', 'Anotação': t }), 'Salvando...')) { closeModal(); toast('Anotação salva.'); recarregar(); }
+    });
+    act('nDel', async () => { if (await confirmar('Remover esta anotação? Ela vai para a lixeira.', { sim: 'Remover' })) { await tentar('removerMarcacao', atual.id); closeModal(); recarregar(); } });
+  });
+  act('vCol', async () => {
+    openModal(`<h2>Adicionar à coleção</h2><div class="loading"><span class="spinner"></span></div>`);
+    const cols = await tentar('listarRegistros', 'colecoes', {});
+    if (!cols) return closeModal();
+    $('#modalBox').innerHTML = `<h2>Adicionar à coleção</h2><p class="muted small">${esc(refs.map(r => r.label).join('; '))}</p>
+      ${cols.itens.map(c => `<div class="linha"><div class="grow"><strong>${esc(c.Nome)}</strong><span class="muted small">${esc(c['Referências'] || '')}</span></div><button class="btn sm sec" data-act="cAdd" data-id="${esc(c.ID)}">Adicionar</button></div>`).join('') || '<p class="muted">Você ainda não tem coleções.</p>'}
+      <div class="btnrow" style="margin-top:12px"><input id="cNova" placeholder="Nova coleção (ex.: Promessas de paz)" style="flex:1"><button class="btn" data-act="cCriar">Criar e adicionar</button></div>
+      <div class="actions"><button class="btn ghost" data-act="fecharModal">Fechar</button></div>`;
+    const add = async (dados, bb) => { if (await ocupado(bb, tentar('salvarRegistro', 'colecoes', dados), 'Salvando...')) { closeModal(); toast('Adicionado à coleção.'); BIB.sel.clear(); $$('.verso').forEach(e => e.classList.remove('sel')); barraVerso(); } };
+    act('cAdd', bb => { const c = cols.itens.find(x => x.ID === bb.dataset.id); add({ ID: c.ID, 'Referências': mesclarLista(c['Referências'], refs.map(r => r.label)).join('; ') }, bb); });
+    act('cCriar', bb => { const n = $('#cNova').value.trim(); if (!n) return toast('Dê um nome à coleção.', 'error'); add({ Nome: n, 'Referências': refs.map(r => r.label).join('; ') }, bb); });
+  });
+  act('vVinc', () => {
+    const r0 = refs[0];
+    openModal(`<h2>Conectar ${esc(r0.label)} a...</h2><input id="vbq" placeholder="Busque uma anotação, estudo, capítulo, testemunho..." autofocus><div id="vbres" style="margin-top:10px;max-height:50vh;overflow:auto"></div><div class="actions"><button class="btn ghost" data-act="fecharModal">Fechar</button></div>`, { tamanho: 'wide' });
+    $('#vbq').addEventListener('input', debounce(async () => {
+      const q = $('#vbq').value.trim(); if (q.length < 2) return;
+      const r = await tentar('buscarPalavras', q, { limite: 25, modulos: ['diario', 'estudos', 'escritos', 'testemunhos', 'biblioteca'] });
+      if (r) $('#vbres').innerHTML = r.resultados.map(x => `<div class="linha"><span>${ICONES[x.modulo]}</span><div class="grow"><strong>${esc(x.titulo)}</strong><span class="muted small">${esc(x.rotulo)}</span></div><button class="btn sm sec" data-act="vbOk" data-tipo="${esc(x.modulo)}" data-id="${esc(x.id)}">Conectar</button></div>`).join('') || '<div class="empty">Nada encontrado.</div>';
+    }, 350));
+    act('vbOk', async bb => { const r = await tentar('criarVinculo', { OrigemTipo: bb.dataset.tipo, OrigemId: bb.dataset.id, DestinoTipo: 'versiculo', DestinoId: r0.id }); if (r) { bb.textContent = 'Conectado ✓'; bb.disabled = true; } });
+  });
+  act('vIA', () => iaAcao('explicar', { ref: refs[0].id }, { aoAprovar: r => salvarComoEstudo(`Explicação: ${r.ref.label}`, r.ref.label, [
+    '## Contexto', r.contexto, '## Explicação', r.explicacao, '## Leituras possíveis', ...r.interpretacoes.map(i => `- ${i.perspectiva}: ${i.resumo}`),
+    '## Para refletir', r.reflexao, ...(r.perguntas || []).map(q => '- ' + q), '', '(Organizado com ajuda da IA e aprovado por mim.)'].join('\n'), [r.ref.label].concat(r.relacionadas.map(x => x.label))) }));
+  act('vMestres', () => dialogoMestres(refs[0].id, refs[0].label));
+  act('vCopiar', () => {
+    const txt = vs().sort((a, b) => a - b).map(v => (BIB.versos.find(x => x.v === v) || {}).t).join(' ');
+    const out = `“${txt}” — ${refs.map(r => r.label).join('; ')} (${S.boot.biblia.versaoNome})`;
+    try { navigator.clipboard.writeText(out); toast('Versículo copiado.'); } catch (e) { prompt('Copie:', out); }
+  });
+}
+
+/* -------------------------- FAVORITOS / DESTAQUES -------------------------- */
+
+async function bibliaMarcadas(tok) {
+  const ms = await api('listarMarcacoes', {});
+  if (!vivo(tok)) return;
+  const lista = ms.filter(m => m.tipo === 'favorito' || m.tipo === 'destaque');
+  if (!lista.length) { $('#bCorpo').innerHTML = '<div class="empty">Selecione versículos durante a leitura para favoritar ou destacar.</div>'; return; }
+  const unicos = []; const vistos = {};
+  lista.forEach(m => { if (!vistos[m.refId]) { vistos[m.refId] = { refId: m.refId, ref: m.ref, tipos: [], ids: [], cor: '' }; unicos.push(vistos[m.refId]); } vistos[m.refId].tipos.push(m.tipo); vistos[m.refId].ids.push(m.id); if (m.cor) vistos[m.refId].cor = m.cor; });
+  const pagina = unicos.slice(0, 30);
+  $('#bCorpo').innerHTML = `<div class="panel" id="mLista"><div class="loading"><span class="spinner"></span> Carregando textos...</div></div>`;
+  let textos = {};
+  try { const p = await api('obterPassagem', pagina.map(x => x.refId).slice(0, 12).join(';')); p.passagens.forEach(x => textos[x.id] = x.versos.map(v => v.t).join(' ')); } catch (e) { /* mostra só referências */ }
+  if (!vivo(tok)) return;
+  $('#mLista').innerHTML = pagina.map(x => `<div class="linha"><span style="width:14px;height:14px;border-radius:50%;background:${x.cor ? `var(--hl-${esc(x.cor)})` : 'transparent'};border:1px solid var(--line);flex:none"></span>
+    <div class="grow" style="cursor:pointer" data-act="mAbrir" data-r="${esc(x.refId)}"><strong>${esc(x.ref)} ${x.tipos.includes('favorito') ? '★' : ''}</strong><span class="muted small serif" style="white-space:normal">${esc(textos[x.refId] || '')}</span></div>
+    <button class="x" data-act="mRm" data-ids="${esc(x.ids.join(','))}" title="Remover marcação">×</button></div>`).join('') + (unicos.length > 30 ? `<p class="muted small">Mostrando 30 de ${unicos.length}.</p>` : '');
+  act('mAbrir', el => go('biblia', { ref: el.dataset.r }));
+  act('mRm', async b => { if (await confirmar('Remover o favorito/destaque deste versículo?', { sim: 'Remover' })) { await Promise.all(b.dataset.ids.split(',').map(id => api('removerMarcacao', id))).catch(showError); go('biblia', { aba: 'marcadas' }); } });
+}
+
+async function bibliaAnotacoes(tok) {
+  const ms = await api('listarMarcacoes', { tipo: 'anotacao' });
+  if (!vivo(tok)) return;
+  $('#bCorpo').innerHTML = ms.length ? `<div class="panel">${ms.map(m => `<div class="linha" style="align-items:flex-start"><span>✐</span><div class="grow"><strong style="cursor:pointer" data-act="aAbrir" data-r="${esc(m.refId)}">${esc(m.ref)}</strong><p class="serif" style="margin:4px 0;white-space:pre-wrap">${esc(m.anotacao)}</p><span class="muted small">${esc(fmtDataHora(m.atualizadoEm))}</span></div>
+    <button class="btn sm ghost" data-act="verRef" data-ref="${esc(m.refId)}">Texto</button></div>`).join('')}</div>` : '<div class="empty">Selecione um versículo durante a leitura e toque em "Anotar".</div>';
+  act('aAbrir', el => go('biblia', { ref: el.dataset.r }));
+}
+
+/* -------------------------------- COLEÇÕES -------------------------------- */
+
+async function bibliaColecoes(tok) {
+  const r = await api('listarRegistros', 'colecoes', {});
+  if (!vivo(tok)) return;
+  $('#bCorpo').innerHTML = `<div class="toolbar"><p class="muted grow" style="margin:0">Agrupe referências por tema: promessas, consolo, coragem...</p><button class="btn" data-act="colNova">＋ Nova coleção</button></div>
+    ${r.itens.length ? `<div class="cards">${r.itens.map(c => `<div class="item" data-act="colAbrir" data-id="${esc(c.ID)}"><h4>❖ ${esc(c.Nome)}</h4><div class="meta">${String(c['Referências'] || '').split(';').filter(x => x.trim()).length} referência(s)</div><p>${esc(c['Descrição'] || c['Referências'] || '')}</p></div>`).join('')}</div>` : '<div class="empty">Nenhuma coleção ainda.</div>'}`;
+  act('colAbrir', el => go('biblia', { aba: 'colecoes', colecao: el.dataset.id }));
+  act('colNova', () => editarColecao({}));
+}
+
+function editarColecao(c) {
+  openModal(`<h2>${c.ID ? 'Editar coleção' : 'Nova coleção'}</h2><form id="colForm"><div class="formgrid">
+    <div class="field full"><label>Nome *</label><input name="Nome" required value="${esc(c.Nome || '')}" autofocus></div>
+    <div class="field full"><label>Descrição</label><textarea name="Descrição">${esc(c['Descrição'] || '')}</textarea></div>
+    <div class="field full"><label>Referências (separadas por ";")</label>${campoRefs('Referências', c['Referências'])}</div></div>
+    <div class="actions"><button type="button" class="btn ghost" data-act="fecharModal">Cancelar</button><button class="btn" id="colOk">Salvar</button></div></form>`);
+  ligarRefs($('#colForm'));
+  $('#colForm').onsubmit = async ev => {
+    ev.preventDefault();
+    const d = lerForm(ev.target); if (c.ID) d.ID = c.ID;
+    const r = await ocupado($('#colOk'), tentar('salvarRegistro', 'colecoes', d), 'Salvando...');
+    if (r) { closeModal(); toast('Coleção salva.'); go('biblia', { aba: 'colecoes', colecao: r.registro.ID }); }
+  };
+}
+
+async function bibliaColecao(id, tok) {
+  const r = await api('obterColecao', id);
+  if (!vivo(tok)) return;
+  const c = r.colecao, p = r.passagens;
+  $('#bCorpo').innerHTML = `<button class="voltar" data-act="bAba" data-a="colecoes">‹ Coleções</button>
+    <div class="editor"><div class="panel"><h2 class="serif" style="margin-top:0">${esc(c.Nome)}</h2>${c['Descrição'] ? `<p class="muted" style="white-space:pre-wrap">${esc(c['Descrição'])}</p>` : ''}
+      ${p.passagens.length ? p.passagens.map(x => `<div class="passagem"><b>${esc(x.label)}</b>${x.erro ? `<span class="muted">${esc(x.erro)}</span>` : x.versos.map(v => (x.versos.length > 1 ? `<sup>${v.v}</sup> ` : '') + esc(v.t)).join(' ')}</div>`).join('') : '<div class="empty">Sem referências ainda.</div>'}
+      ${p.invalidas.length ? `<p class="aviso small">Não reconhecidas: ${esc(p.invalidas.join('; '))}</p>` : ''}
+      <p class="atribuicao" style="text-align:left">${esc(p.atribuicao)}</p></div>
+    <div class="lateral"><div class="panel"><div class="btnrow" style="flex-direction:column;align-items:stretch">
+      <button class="btn block" data-act="colEdit">Editar</button><button class="btn sec block" data-act="colComp">Compartilhar</button><button class="btn sec block" data-act="colExp">Exportar</button><button class="btn danger block" data-act="colDel">Mover para a lixeira</button></div></div>
+      <div class="panel" id="vincPanel"></div></div></div>`;
+  painelVinculos($('#vincPanel'), 'colecoes', id);
+  act('colEdit', () => editarColecao(c));
+  act('colComp', () => dialogoCompartilhar('colecoes', id));
+  act('colExp', () => dialogoExportar('exportarRegistro', ['colecoes', id]));
+  act('colDel', async () => { if (await confirmar('Mover esta coleção para a lixeira?', { sim: 'Mover' })) { if (await tentar('excluirRegistro', 'colecoes', id)) go('biblia', { aba: 'colecoes' }); } });
+}
+
+/* -------------------------------- PROGRESSO -------------------------------- */
+
+async function bibliaProgresso(tok) {
+  const [pr, porLivro] = await Promise.all([api('progressoLeitura'), api('leituraPorLivro')]);
+  if (!vivo(tok)) return;
+  const meta = pr.meta ? Math.min(100, Math.round(pr.semana / pr.meta * 100)) : null;
+  $('#bCorpo').innerHTML = `<div class="grid g3" style="margin-bottom:16px">
+      <div class="panel"><div class="eyebrow">Bíblia toda</div><h2 style="margin:6px 0">${pr.pct}%</h2><div class="progress"><div style="width:${Math.min(100, pr.pct)}%"></div></div><p class="muted small">${pr.lidos} de ${pr.total} capítulos</p></div>
+      <div class="panel"><div class="eyebrow">Esta semana</div><h2 style="margin:6px 0">${pr.semana} capítulo(s)</h2>${meta !== null ? `<div class="progress"><div style="width:${meta}%"></div></div><p class="muted small">Meta: ${pr.meta} por semana</p>` : `<p class="muted small">Defina uma meta em <a href="#" data-act="nav" data-page="config">Configurações</a>.</p>`}</div>
+      <div class="panel"><div class="eyebrow">Continuar</div><h2 style="margin:6px 0">${pr.continuar ? esc(pr.continuar.label) : '—'}</h2>${pr.continuar ? `<button class="btn sm" data-act="nav" data-page="biblia" data-params='${esc(JSON.stringify({ ref: pr.continuar.code + '.' + pr.continuar.cap }))}'>Continuar leitura</button>` : ''}</div></div>
+    <div class="panel"><div class="panelhead"><h3>Por livro</h3><span class="muted small">Toque em um livro para abrir</span></div>
+    <div class="livros">${S.boot.livros.map(l => { const n = (porLivro[l.c] || []).length; return `<div class="livro" style="cursor:pointer" data-act="nav" data-page="biblia" data-params='${esc(JSON.stringify({ ref: l.c + '.1' }))}'><b>${esc(l.n)}</b> <span class="muted small">${n}/${l.k}</span><div class="progress"><div style="width:${Math.round(n / l.k * 100)}%"></div></div></div>`; }).join('')}</div></div>`;
+}
+</script>

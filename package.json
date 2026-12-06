@@ -1,0 +1,15 @@
+{
+  "name": "pequeno-dom",
+  "version": "1.2.0",
+  "private": true,
+  "description": "Pequeno Dom — app de vida espiritual (Apps Script + Google Sheets + GitHub Pages)",
+  "scripts": {
+    "build": "node tools/build-web.js",
+    "icones": "node tools/gerar-icones.js",
+    "test": "node tests/backend_test.js && node tests/security_test.js && node tests/mestres_test.js && node tests/vpl_test.js",
+    "test:e2e": "node tools/build-web.js && node tests/e2e.js && node tests/web_e2e.js"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.0"
+  }
+}

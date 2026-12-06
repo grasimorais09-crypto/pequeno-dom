@@ -1,0 +1,1087 @@
+<script>
+/* =====================================================================
+   PEQUENO DOM — núcleo da interface
+   navegação, chamadas ao servidor, avisos, modais, tema, componentes
+   compartilhados (referências, vínculos, versões, IA, compartilhar,
+   exportar), Início, Agenda, Busca e Configurações.
+   ===================================================================== */
+
+const S = { boot: null, page: 'inicio', params: {}, tok: 0, dirty: false };
+const $ = (sel, root) => (root || document).querySelector(sel);
+const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+const pad = n => String(n).padStart(2, '0');
+
+/* ---------------------------- servidor ---------------------------- */
+const AUTH = { token: null };
+function lerToken() { try { return localStorage.getItem('pd_sessao') || sessionStorage.getItem('pd_sessao') || AUTH.token; } catch (e) { return AUTH.token; } }
+function gravarToken(t, lembrar) { AUTH.token = t; try { (lembrar ? localStorage : sessionStorage).setItem('pd_sessao', t); } catch (e) { /* fica só na memória */ } }
+function apagarToken() { AUTH.token = null; try { localStorage.removeItem('pd_sessao'); sessionStorage.removeItem('pd_sessao'); } catch (e) { /* sem armazenamento */ } }
+
+/**
+ * Chamada ao servidor. Dentro do Google (Apps Script) usa google.script.run;
+ * no app instalado (GitHub Pages) usa a API do Apps Script definida em config.js (window.PD_API).
+ */
+function apiLivre(fn, ...args) {
+  if (window.PD_API) {
+    return fetch(window.PD_API, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args }) })
+      .catch(() => { throw new Error('Sem conexão com o servidor do Pequeno Dom. Verifique a internet e tente de novo.'); })
+      .then(r => r.json().catch(() => { throw new Error('O servidor respondeu de forma inesperada (código ' + r.status + ').'); }))
+      .then(o => { if (!o.ok) throw new Error(o.erro); return o.res; });
+  }
+  return new Promise((resolve, reject) => {
+    const r = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject);
+    r[fn].apply(r, args);
+  });
+}
+/** Toda chamada do app passa pelo rpc do servidor, que valida a sessão. */
+function api(fn, ...args) {
+  return apiLivre('rpc', AUTH.token, fn, args).catch(e => {
+    if (/SESSAO_EXPIRADA/.test(msgErro(e))) { sessaoExpirada(); throw new Error('Sua sessão terminou. Entre novamente.'); }
+    throw e;
+  });
+}
+function msgErro(e) { return String((e && e.message) || e || 'Ocorreu um erro.').replace(/^(Exception|Error|ScriptError):\s*/, ''); }
+function showError(e) { toast(msgErro(e), 'error'); }
+/** Executa uma chamada mostrando o erro em aviso. Retorna undefined se falhar. */
+async function tentar(fn, ...args) { try { return await api(fn, ...args); } catch (e) { showError(e); return undefined; } }
+
+/* ----------------------------- ações ------------------------------ */
+// Cliques em qualquer elemento com data-act="nome" chamam ACTS[nome](elemento, evento).
+let ACTS = {};
+const GLOBAL_ACTS = {};
+function act(nome, fn) { ACTS[nome] = fn; return nome; }
+document.addEventListener('click', ev => {
+  const el = ev.target.closest('[data-act]');
+  if (!el) return;
+  const fn = ACTS[el.dataset.act] || GLOBAL_ACTS[el.dataset.act];
+  if (fn) { ev.preventDefault(); ev.stopPropagation(); fn(el, ev); }
+});
+
+/* ---------------------------- navegação --------------------------- */
+const PAGES = {};
+const TITULOS = { inicio: '', agenda: 'Minha agenda', biblia: 'Bíblia', diario: 'Meu Diário', estudos: 'Estudos Bíblicos',
+  biblioteca: 'Biblioteca', escritos: 'Meus Escritos', testemunhos: 'Testemunhos', assistente: 'Assistente IA', busca: 'Buscar', config: 'Configurações' };
+const EYEBROWS = { inicio: 'Seu espaço de fé', biblia: 'Palavra', estudos: 'Palavra', diario: 'Minha caminhada', testemunhos: 'Minha caminhada',
+  escritos: 'Minha caminhada', biblioteca: 'Minha caminhada', agenda: 'Organização', assistente: 'Ferramentas', busca: 'Ferramentas', config: 'Ferramentas' };
+
+async function go(page, params) {
+  if (S.dirty && !(await confirmar('Há alterações que ainda não foram salvas. Deseja sair mesmo assim?', { titulo: 'Sair sem salvar?', sim: 'Sair sem salvar' }))) return;
+  S.dirty = false;
+  S.page = page; S.params = params || {}; S.tok++;
+  ACTS = {};
+  closeModal();
+  document.body.classList.remove('menu-aberto');
+  $$('#nav button').forEach(b => b.classList.toggle('active', b.dataset.page === page));
+  setTitulo(page === 'inicio' ? saudacao() : TITULOS[page] || 'Pequeno Dom', EYEBROWS[page]);
+  $('#content').innerHTML = '<div class="loading"><span class="spinner"></span> Carregando...</div>';
+  window.scrollTo(0, 0);
+  try { await (PAGES[page] || PAGES.inicio)(S.params, S.tok); }
+  catch (e) { if (vivo(S.tok)) $('#content').innerHTML = `<div class="panel"><div class="empty">${esc(msgErro(e))}</div></div>`; }
+}
+const vivo = tok => tok === S.tok;
+function setTitulo(t, eb) { $('#pageTitle').textContent = t; if (eb) $('#eyebrow').textContent = eb; }
+function saudacao() {
+  const h = new Date().getHours();
+  const nome = S.boot && S.boot.userName ? ', ' + S.boot.userName : '';
+  return (h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite') + nome + '!';
+}
+GLOBAL_ACTS.nav = el => go(el.dataset.page, el.dataset.params ? JSON.parse(el.dataset.params) : {});
+GLOBAL_ACTS.menu = () => document.body.classList.toggle('menu-aberto');
+document.addEventListener('click', ev => { if (document.body.classList.contains('menu-aberto') && !ev.target.closest('.side') && !ev.target.closest('.menu-btn')) document.body.classList.remove('menu-aberto'); });
+window.addEventListener('beforeunload', ev => { if (S.dirty) { ev.preventDefault(); ev.returnValue = ''; } });
+
+/* ------------------------------ tema ------------------------------ */
+function aplicarTema(t) {
+  try { localStorage.setItem('pd_tema', t); } catch (e) { /* armazenamento indisponível */ }
+  const escuro = t === 'escuro' || (t === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.setAttribute('data-theme', escuro ? 'escuro' : 'claro');
+  $('#temaBtn').textContent = escuro ? '☀' : '◐';
+}
+GLOBAL_ACTS.tema = () => {
+  const novo = document.documentElement.getAttribute('data-theme') === 'escuro' ? 'claro' : 'escuro';
+  aplicarTema(novo);
+  if (S.boot) S.boot.tema = novo;
+  api('salvarMeuPerfil', { Tema: novo }).catch(() => {});
+};
+if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (S.boot && S.boot.tema === 'auto') aplicarTema('auto'); });
+
+/* ----------------------------- avisos ----------------------------- */
+function toast(msg, tipo) {
+  const el = document.createElement('div');
+  el.className = 'toast ' + (tipo || '');
+  el.textContent = msg;
+  $('#toasts').appendChild(el);
+  setTimeout(() => el.remove(), tipo === 'error' ? 8000 : 3800);
+}
+
+/* ------------------------------ modais ---------------------------- */
+let modalAoFechar = null;
+function openModal(html, opts) {
+  opts = opts || {};
+  const box = $('#modalBox');
+  box.className = 'modal ' + (opts.tamanho || '');
+  box.innerHTML = html;
+  $('#modal').classList.add('open');
+  modalAoFechar = opts.aoFechar || null;
+  const f = box.querySelector('[autofocus]'); if (f) setTimeout(() => f.focus(), 30);
+  return box;
+}
+function closeModal() {
+  if (!$('#modal').classList.contains('open')) return;
+  $('#modal').classList.remove('open');
+  const fn = modalAoFechar; modalAoFechar = null;
+  if (fn) fn();
+}
+GLOBAL_ACTS.fecharModal = () => closeModal();
+$('#modal').addEventListener('mousedown', ev => { if (ev.target === $('#modal') && !$('#modal').dataset.ocupado) closeModal(); });
+document.addEventListener('keydown', ev => {
+  if (ev.key !== 'Escape') return;
+  if ($('#confirmModal').classList.contains('open')) return confirmResolver(false);
+  if ($('#modal').classList.contains('open') && !$('#modal').dataset.ocupado) closeModal();
+});
+
+let confirmResolve = null;
+function confirmar(texto, o) {
+  o = o || {};
+  $('#confirmBox').innerHTML = `<h2>${esc(o.titulo || 'Confirmar')}</h2><p class="muted" style="line-height:1.55;margin:0">${esc(texto)}</p>
+    <div class="actions"><button class="btn ghost" id="cNo">Cancelar</button><button class="btn ${o.perigo === false ? '' : 'danger'}" id="cYes">${esc(o.sim || 'Confirmar')}</button></div>`;
+  $('#confirmModal').classList.add('open');
+  setTimeout(() => $('#cNo').focus(), 30);
+  return new Promise(res => {
+    confirmResolve = res;
+    $('#cNo').onclick = () => confirmResolver(false);
+    $('#cYes').onclick = () => confirmResolver(true);
+  });
+}
+function confirmResolver(v) { $('#confirmModal').classList.remove('open'); const r = confirmResolve; confirmResolve = null; if (r) r(v); }
+
+/** Coloca um botão em estado "carregando" durante uma promessa. */
+async function ocupado(btn, promessa, texto) {
+  const antes = btn ? btn.innerHTML : '';
+  if (btn) { btn.disabled = true; btn.innerHTML = `<span class="spinner"></span> ${esc(texto || 'Aguarde...')}`; }
+  try { return await promessa; } finally { if (btn && btn.isConnected) { btn.disabled = false; btn.innerHTML = antes; } }
+}
+
+/* ----------------------------- datas ------------------------------ */
+const fmtDia = s => { if (!s) return ''; const [y, m, d] = String(s).slice(0, 10).split('-'); return `${d}/${m}/${y}`; };
+const fmtDataHora = iso => iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '';
+const fmtData = iso => iso ? new Date(iso).toLocaleDateString('pt-BR') : '';
+const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const palavras = t => (String(t || '').trim().match(/\S+/g) || []).length;
+
+/* ======================= COMPONENTES COMPARTILHADOS ======================= */
+
+const ROTULOS = { citacoes: 'Citação', diario: 'Diário', estudos: 'Estudo', biblioteca: 'Biblioteca', escritos: 'Capítulo', testemunhos: 'Testemunho', colecoes: 'Coleção', projetos: 'Projeto', marcacoes: 'Anotação bíblica', versiculo: 'Versículo' };
+const ICONES = { citacoes: '❝', diario: '♡', estudos: '✧', biblioteca: '▣', escritos: '✎', testemunhos: '☼', colecoes: '❖', projetos: '▤', marcacoes: '✐', versiculo: '✦' };
+
+/** Abre qualquer registro pelo tipo/id. */
+function abrirRegistro(tipo, id, extra) {
+  extra = extra || {};
+  if (tipo === 'versiculo') return go('biblia', { ref: id });
+  if (tipo === 'marcacoes') return go('biblia', { aba: 'anotacoes' });
+  if (tipo === 'colecoes') return go('biblia', { aba: 'colecoes', colecao: id });
+  if (tipo === 'escritos') return go('escritos', { capitulo: id, projeto: extra.projetoId });
+  if (tipo === 'projetos') return go('escritos', { projeto: id });
+  if (tipo === 'citacoes') return editarCitacao(id);
+  return go(tipo, { id: id });
+}
+GLOBAL_ACTS.abrir = el => abrirRegistro(el.dataset.tipo, el.dataset.id, { projetoId: el.dataset.projeto });
+
+/* --- referências bíblicas: chips + texto em janela --- */
+function chipsRefs(refs) {
+  return (refs || []).map(r => `<button class="chip gold click" data-act="verRef" data-ref="${esc(r.id)}" title="Ver texto">${esc(r.label)}</button>`).join('');
+}
+GLOBAL_ACTS.verRef = el => mostrarPassagem(el.dataset.ref);
+async function mostrarPassagem(refs) {
+  openModal(`<h2>${esc(refs.split(';').length > 1 ? 'Passagens' : '')}</h2><div class="loading"><span class="spinner"></span> Buscando o texto...</div>`);
+  try {
+    const p = await api('obterPassagem', refs);
+    const box = $('#modalBox');
+    if (!box) return;
+    box.innerHTML = `<h2>Texto bíblico <span class="tag-biblia">${esc(p.versao || '')}</span></h2>
+      ${p.passagens.map(x => `<div class="passagem"><b>${esc(x.label)}</b>${x.erro ? `<span class="muted">${esc(x.erro)}</span>` : x.versos.map(v => (x.versos.length > 1 ? `<sup>${v.v}</sup> ` : '') + esc(v.t)).join(' ')}</div>`).join('')}
+      ${p.invalidas.length ? `<p class="aviso">Não reconheci: ${esc(p.invalidas.join('; '))}</p>` : ''}
+      <p class="atribuicao" style="text-align:left;margin-top:14px">${esc(p.atribuicao || '')}</p>
+      <div class="actions"><button class="btn ghost" data-act="abrirNaBiblia" data-ref="${esc(p.passagens[0] ? p.passagens[0].id : '')}">Abrir na Bíblia</button><button class="btn" data-act="fecharModal">Fechar</button></div>`;
+  } catch (e) { closeModal(); showError(e); }
+}
+GLOBAL_ACTS.abrirNaBiblia = el => go('biblia', { ref: el.dataset.ref });
+
+/** Campo de referências com validação e prévia. */
+function campoRefs(nome, valor) {
+  return `<input name="${esc(nome)}" value="${esc(valor || '')}" placeholder="Ex.: Jo 3:16; Sl 23; Rm 8:28" data-refs>
+    <div class="refs-preview" data-refs-preview></div>`;
+}
+async function validarRefsCampo(input) {
+  const prev = input.parentElement.querySelector('[data-refs-preview]');
+  if (!prev) return;
+  const v = input.value.trim();
+  if (!v) { prev.innerHTML = ''; return; }
+  try {
+    const r = await api('validarReferencias', v);
+    prev.innerHTML = chipsRefs(r.refs) + (r.invalidas.length ? `<span class="chip warn">Não reconhecida: ${esc(r.invalidas.join('; '))}</span>` : '');
+  } catch (e) { prev.innerHTML = ''; }
+}
+function ligarRefs(root) { $$('[data-refs]', root).forEach(i => { i.addEventListener('change', () => validarRefsCampo(i)); validarRefsCampo(i); }); }
+
+function chipsTags(tags) { return String(tags || '').split(',').map(t => t.trim()).filter(Boolean).map(t => `<span class="chip">#${esc(t)}</span>`).join(''); }
+
+/* --- vínculos --- */
+async function painelVinculos(el, tipo, id) {
+  if (!id) { el.innerHTML = `<h3 style="margin:0 0 6px;font-size:19px">Conexões</h3><p class="muted small">Salve primeiro para poder conectar com outros registros.</p>`; return; }
+  el.innerHTML = `<div class="panelhead" style="margin-bottom:6px"><h3 style="font-size:19px">Conexões</h3><span class="spinner"></span></div>`;
+  let lista;
+  try { lista = await api('listarVinculos', tipo, id); } catch (e) { el.innerHTML = `<p class="muted small">${esc(msgErro(e))}</p>`; return; }
+  const kv = 'vinc' + Math.random().toString(36).slice(2, 7);
+  el.innerHTML = `<div class="panelhead" style="margin-bottom:6px"><h3 style="font-size:19px">Conexões</h3>
+      <div class="btnrow"><button class="btn sm sec" data-act="${kv}add">＋ Conectar</button>${S.boot.ia.ativa ? `<button class="btn sm ia" data-act="${kv}ia" title="Sugerir conexões com IA">✦</button>` : ''}</div></div>
+    ${lista.length ? lista.map(v => `<div class="vinc"><span>${ICONES[v.tipo] || '•'}</span>
+      <div class="grow" data-act="${v.tipo === 'versiculo' ? 'verRef' : 'abrir'}" data-ref="${esc(v.id)}" data-tipo="${esc(v.tipo)}" data-id="${esc(v.id)}">
+        <strong>${esc(v.titulo)}</strong><span class="muted small">${esc(ROTULOS[v.tipo] || v.tipo)}${v.criadoPor && v.criadoPor !== 'Usuária' ? ' · ' + esc(v.criadoPor) : ''}${v.observacao ? ' · ' + esc(v.observacao) : ''}</span></div>
+      <button class="x" data-act="${kv}rm" data-vid="${esc(v.vinculoId)}" title="Remover conexão">×</button></div>`).join('')
+      : '<p class="muted small" style="margin:4px 0">Nenhuma conexão ainda. Conecte versículos, estudos, anotações e capítulos sem mover os originais.</p>'}`;
+  act(kv + 'add', () => dialogoVincular(tipo, id, () => painelVinculos(el, tipo, id)));
+  act(kv + 'rm', async b => {
+    if (!(await confirmar('Remover esta conexão? Os dois registros continuam intactos.', { sim: 'Remover' }))) return;
+    if (await tentar('removerVinculo', b.dataset.vid)) { toast('Conexão removida.'); painelVinculos(el, tipo, id); }
+  });
+  act(kv + 'ia', () => iaAcao('conexoes', { modulo: tipo, id: id }, { aoAprovar: () => painelVinculos(el, tipo, id) }));
+}
+
+function dialogoVincular(tipo, id, depois) {
+  const box = openModal(`<h2>Conectar a...</h2>
+    <div class="tabs"><button class="on" data-act="vtab" data-t="reg">Registro</button><button data-act="vtab" data-t="ver">Versículo</button></div>
+    <div data-pane="reg"><input id="vq" placeholder="Busque por palavras (título, conteúdo, etiquetas)" autofocus><div id="vres" style="margin-top:10px;max-height:46vh;overflow:auto"></div></div>
+    <div data-pane="ver" class="hide"><div class="field"><label>Referência</label><input id="vref" placeholder="Ex.: Isaías 41:10"></div>
+      <div class="field" style="margin-top:10px"><label>Observação (opcional)</label><input id="vobs"></div>
+      <div class="actions"><button class="btn" data-act="vsalvarRef">Conectar versículo</button></div></div>
+    <div class="actions"><button class="btn ghost" data-act="fecharModal">Fechar</button></div>`, { tamanho: 'wide' });
+  act('vtab', b => { $$('.tabs button', box).forEach(x => x.classList.toggle('on', x === b)); $$('[data-pane]', box).forEach(p => p.classList.toggle('hide', p.dataset.pane !== b.dataset.t)); });
+  const buscar = debounce(async () => {
+    const q = $('#vq').value.trim();
+    if (q.length < 2) { $('#vres').innerHTML = ''; return; }
+    $('#vres').innerHTML = '<div class="loading"><span class="spinner"></span></div>';
+    const r = await tentar('buscarPalavras', q, { limite: 25, modulos: ['diario','estudos','biblioteca','escritos','testemunhos','colecoes','projetos'] });
+    if (!r) return;
+    const itens = r.resultados.filter(x => !(x.modulo === tipo && x.id === id));
+    $('#vres').innerHTML = itens.length ? itens.map(x => `<div class="linha"><span>${ICONES[x.modulo] || '•'}</span><div class="grow"><strong>${esc(x.titulo)}</strong><span class="muted small">${esc(x.rotulo)} · ${esc(x.trecho)}</span></div>
+      <button class="btn sm sec" data-act="vligar" data-tipo="${esc(x.modulo)}" data-id="${esc(x.id)}">Conectar</button></div>`).join('') : '<div class="empty">Nada encontrado.</div>';
+  }, 350);
+  $('#vq').addEventListener('input', buscar);
+  act('vligar', async b => {
+    const r = await tentar('criarVinculo', { OrigemTipo: tipo, OrigemId: id, DestinoTipo: b.dataset.tipo, DestinoId: b.dataset.id });
+    if (r) { b.textContent = r.duplicado ? 'Já conectado' : 'Conectado ✓'; b.disabled = true; depois && depois(); }
+  });
+  act('vsalvarRef', async b => {
+    const r = await ocupado(b, tentar('criarVinculo', { OrigemTipo: tipo, OrigemId: id, DestinoTipo: 'versiculo', DestinoId: $('#vref').value, Observação: $('#vobs').value }));
+    if (r) { toast('Versículo conectado.'); closeModal(); depois && depois(); }
+  });
+}
+
+/* --- histórico de versões --- */
+async function dialogoVersoes(modulo, id, aoRestaurar) {
+  openModal(`<h2>Histórico de versões</h2><div class="loading"><span class="spinner"></span></div>`, { tamanho: 'wide' });
+  const lista = await tentar('listarVersoes', modulo, id);
+  if (!lista) return closeModal();
+  const box = $('#modalBox');
+  box.innerHTML = `<h2>Histórico de versões</h2>
+    <p class="muted small">Cada vez que você salva uma alteração, a versão anterior fica guardada aqui. Restaurar coloca o texto antigo no editor; ao salvar, a versão atual também é preservada.</p>
+    ${lista.length ? `<div class="grid" style="grid-template-columns:260px minmax(0,1fr)"><div id="vlist">${lista.map(v => `<div class="linha" style="cursor:pointer" data-act="vver" data-id="${esc(v.id)}"><div class="grow"><strong>Versão ${v.versao}</strong><span class="muted small">${esc(fmtDataHora(v.criadoEm))} · substituída por: ${esc(v.origem)}</span></div></div>`).join('')}</div>
+      <div id="vdet" class="empty">Escolha uma versão para ver o conteúdo.</div></div>` : '<div class="empty">Ainda não há versões anteriores.</div>'}
+    <div class="actions"><button class="btn ghost" data-act="fecharModal">Fechar</button></div>`;
+  act('vver', async el => {
+    $$('#vlist .linha').forEach(x => x.style.background = x === el ? 'var(--hover)' : '');
+    $('#vdet').className = ''; $('#vdet').innerHTML = '<div class="loading"><span class="spinner"></span></div>';
+    const v = await tentar('obterVersao', el.dataset.id);
+    if (!v) return;
+    const c = v.campos;
+    $('#vdet').innerHTML = `<div class="ia-bloco" style="max-height:52vh;overflow:auto">${Object.keys(c).filter(k => c[k]).map(k => `<h4>${esc(k)}</h4><p class="serif">${esc(textoCampo(k, c[k]))}</p>`).join('')}</div>
+      <div class="btnrow" style="justify-content:flex-end"><button class="btn" data-act="vrest">Restaurar no editor</button></div>`;
+    act('vrest', () => { closeModal(); aoRestaurar(c, v.versao); toast(`Versão ${v.versao} carregada no editor. Revise e clique em Salvar.`); });
+  });
+}
+function textoCampo(k, v) {
+  if (k === 'Experiências') { try { return JSON.parse(v).map(e => [e.data, e.titulo, e.descricao].filter(Boolean).join(' — ')).join('\n'); } catch (e) { return v; } }
+  if (k === 'Roteiros') { try { const o = JSON.parse(v); return Object.keys(o).map(d => `[${d} min]\n${o[d]}`).join('\n\n'); } catch (e) { return v; } }
+  return v;
+}
+
+/* --- compartilhar e exportar --- */
+function dialogoCompartilhar(modulo, id, opcoes) {
+  opcoes = opcoes || {};
+  openModal(`<h2>Compartilhar</h2>
+    <p class="muted" style="line-height:1.55">Será criada uma <b>cópia somente para leitura</b> deste item. Quem tiver o link vê só isso, mais nada do Pequeno Dom. Alterações futuras não aparecem no link.</p>
+    <div class="formgrid"><div class="field"><label>Validade</label><select id="shDias"><option value="1">1 dia</option><option value="7" selected>7 dias</option><option value="30">30 dias</option><option value="0">Sem prazo</option></select></div>
+    <div class="field"><label>Versículos</label><select id="shVers"><option value="1">Incluir o texto das referências</option><option value="0">Só as referências</option></select></div></div>
+    <div id="shRes"></div>
+    <div class="actions"><button class="btn ghost" data-act="fecharModal">Cancelar</button><button class="btn" data-act="shCriar">Criar link</button></div>`);
+  act('shCriar', async b => {
+    const r = await ocupado(b, tentar('criarCompartilhamento', modulo, id, Object.assign({ dias: Number($('#shDias').value), incluirVersiculos: $('#shVers').value === '1' }, opcoes)), 'Criando...');
+    if (!r) return;
+    $('#shRes').innerHTML = r.link
+      ? `<div class="field" style="margin-top:14px"><label>Link</label><input id="shLink" value="${esc(r.link)}" readonly></div><div class="btnrow" style="margin-top:8px"><button class="btn sm sec" data-act="shCopiar">Copiar link</button><span class="muted small">${r.expiraEm ? 'Válido até ' + fmtDataHora(r.expiraEm) : 'Sem prazo'} · revogue quando quiser em Configurações.</span></div>`
+      : `<p class="aviso" style="margin-top:14px">${esc(r.aviso)}</p>`;
+    b.remove();
+  });
+  act('shCopiar', () => { const i = $('#shLink'); i.select(); try { navigator.clipboard.writeText(i.value); } catch (e) { document.execCommand('copy'); } toast('Link copiado.'); });
+}
+
+function dialogoExportar(fn, args) {
+  openModal(`<h2>Exportar</h2><p class="muted">O arquivo será salvo na pasta <b>Pequeno Dom/Exportações</b> do seu Google Drive.</p>
+    <div class="btnrow" style="margin-top:10px"><button class="btn sec" data-act="exp" data-f="doc">Google Doc</button><button class="btn sec" data-act="exp" data-f="pdf">PDF</button><button class="btn sec" data-act="exp" data-f="docx">Word (DOCX)</button></div>
+    <div id="expRes" style="margin-top:14px"></div><div class="actions"><button class="btn ghost" data-act="fecharModal">Fechar</button></div>`);
+  act('exp', async b => {
+    $$('[data-act="exp"]').forEach(x => x.disabled = true);
+    const r = await ocupado(b, tentar(fn, ...args, b.dataset.f), 'Gerando...');
+    $$('[data-act="exp"]').forEach(x => x.disabled = false);
+    if (r) $('#expRes').innerHTML = `<p class="aviso">Pronto: <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.nome)}</a> (${esc(r.formato)})</p>`;
+  });
+}
+
+/* ============================ ASSISTENTE IA ============================ */
+
+const IA_ROTULOS = { classificar: 'Sugerir categoria, etiquetas e referências', conexoes: 'Sugerir conexões', explicar: 'Explicar passagem',
+  comparar: 'Comparar passagens', organizarEstudo: 'Organizar estudo', revisarTexto: 'Revisar texto', estruturarLivro: 'Estruturar livro',
+  esbocoTestemunho: 'Esboço de testemunho', planoLeitura: 'Plano de leitura', perguntar: 'Pergunta sobre seus registros' };
+
+function iaPronta() {
+  if (S.boot.ia.ativa) return true;
+  confirmar(S.boot.ia.chave ? 'A IA está desligada. Deseja abrir as configurações para ativá-la?' : 'A IA ainda não foi configurada. Deseja abrir as configurações?', { titulo: 'Assistente IA', sim: 'Abrir configurações', perigo: false })
+    .then(ok => { if (ok) go('config', { secao: 'ia' }); });
+  return false;
+}
+
+/**
+ * Executa uma ação de IA e mostra o resultado para APROVAÇÃO.
+ * opts.aoAprovar(resultado, selecao) aplica a sugestão (no formulário, em vínculos etc.).
+ */
+async function iaAcao(tipo, entrada, opts) {
+  opts = opts || {};
+  if (!iaPronta()) return;
+  $('#modal').dataset.ocupado = '1';
+  openModal(`<h2>${esc(IA_ROTULOS[tipo])} <span class="tag-ia">IA</span></h2><div class="loading"><span class="spinner"></span> O assistente está analisando...</div>`, { tamanho: 'wide' });
+  let sug;
+  try { sug = await api('iaSugerir', tipo, entrada); }
+  catch (e) { delete $('#modal').dataset.ocupado; closeModal(); return showError(e); }
+  delete $('#modal').dataset.ocupado;
+  const r = sug.resultado;
+  const box = $('#modalBox');
+  const ren = IA_RENDER[tipo] || (x => `<pre>${esc(JSON.stringify(x, null, 2))}</pre>`);
+  box.innerHTML = `<h2>${esc(IA_ROTULOS[tipo])} <span class="tag-ia">Sugestão da IA</span></h2>
+    <p class="muted small">Revise com atenção. Nada é alterado até você aprovar. Interpretações e reflexões são sugestões, não revelação.</p>
+    ${ren(r, entrada)}
+    ${r.descartadas && r.descartadas.length ? `<p class="aviso small">Referências sugeridas pela IA que não existem foram descartadas: ${esc(r.descartadas.join('; '))}</p>` : ''}
+    <div class="actions"><button class="btn ghost" data-act="iaRej">Rejeitar</button><span class="spacer"></span>
+      <button class="btn ghost" data-act="fecharModal">Decidir depois</button>${opts.semAprovar ? '' : `<button class="btn" data-act="iaOk">${esc(opts.rotuloAprovar || IA_APROVAR[tipo] || 'Aprovar')}</button>`}</div>`;
+  act('iaRej', async () => { await tentar('iaDecidir', sug.id, 'Rejeitada'); closeModal(); toast('Sugestão rejeitada.'); });
+  act('iaOk', async b => {
+    const sel = $$('[data-sel]:checked', box).map(c => JSON.parse(c.dataset.sel));
+    let aplicar = null;
+    if (tipo === 'conexoes') aplicar = { origem: { tipo: entrada.modulo, id: entrada.id }, vinculos: sel };
+    const res = await ocupado(b, tentar('iaDecidir', sug.id, 'Aprovada', aplicar), 'Aplicando...');
+    if (!res) return;
+    closeModal();
+    try { if (opts.aoAprovar) await opts.aoAprovar(r, sel); } catch (e) { showError(e); }
+    toast(tipo === 'conexoes' ? `${res.vinculosCriados} conexão(ões) criada(s).` : 'Sugestão aprovada.');
+    atualizarBadgeIA();
+  });
+}
+const IA_APROVAR = { classificar: 'Aplicar selecionados', conexoes: 'Criar conexões selecionadas', revisarTexto: 'Usar texto revisado',
+  organizarEstudo: 'Inserir no estudo', esbocoTestemunho: 'Usar este roteiro', explicar: 'Salvar como estudo', comparar: 'Salvar como estudo',
+  planoLeitura: 'Salvar plano como estudo', estruturarLivro: 'Guardar nas notas do projeto', perguntar: 'Marcar como útil' };
+
+const ck = (dado, rotulo, marcado) => `<label class="check"><input type="checkbox" data-sel='${esc(JSON.stringify(dado))}' ${marcado === false ? '' : 'checked'}><span>${rotulo}</span></label>`;
+const blocoIA = (titulo, corpo, tag) => `<div class="ia-bloco"><h4>${esc(titulo)} ${tag || ''}</h4>${corpo}</div>`;
+const par = t => `<p>${esc(t)}</p>`;
+const refsLista = refs => (refs || []).map(r => `<button class="chip gold click" data-act="verRef" data-ref="${esc(r.id)}">${esc(r.label)}</button>${r.motivo ? ` <span class="muted small">${esc(r.motivo)}</span>` : ''}`).join('<br>');
+
+const IA_RENDER = {
+  classificar: r => blocoIA('Marque o que deseja aplicar',
+    (r.categoria ? ck({ k: 'Categoria', v: r.categoria }, `Categoria: <b>${esc(r.categoria)}</b>`) : '') +
+    r.tags.map(t => ck({ k: 'Tags', v: t }, `Etiqueta: <span class="chip">#${esc(t)}</span>`)).join('') +
+    r.referencias.map(x => ck({ k: 'Referências', v: x.label }, `Referência: <b>${esc(x.label)}</b> <span class="muted small">${esc(x.motivo)}</span>`)).join('') +
+    (r.observacao ? `<p class="muted small">${esc(r.observacao)}</p>` : ''), '<span class="tag-ia">Sugestão</span>'),
+  conexoes: r => blocoIA('Registros relacionados', r.conexoes.length ? r.conexoes.map(c => ck({ tipo: c.tipo, id: c.id, motivo: c.motivo }, `<b>${esc(c.titulo)}</b> <span class="muted small">${esc(c.rotulo)} — ${esc(c.motivo)}</span>`)).join('') : '<p class="muted">Nenhuma conexão clara encontrada.</p>', '<span class="tag-ia">Sugestão</span>') +
+    (r.referencias.length ? blocoIA('Versículos relacionados', r.referencias.map(x => ck({ tipo: 'versiculo', id: x.id, motivo: x.motivo }, `<b>${esc(x.label)}</b> <span class="muted small">${esc(x.motivo)}</span>`)).join(''), '<span class="tag-ia">Sugestão</span>') : ''),
+  explicar: r => `<div data-texto-biblico="${esc(r.ref.id)}"></div>` +
+    blocoIA('Contexto', par(r.contexto), '<span class="tag-ia">Informação</span>') + blocoIA('Explicação', par(r.explicacao), '<span class="tag-ia">Interpretação</span>') +
+    (r.interpretacoes.length ? blocoIA('Leituras possíveis', r.interpretacoes.map(i => `<p><b>${esc(i.perspectiva)}:</b> ${esc(i.resumo)}</p>`).join(''), '<span class="tag-ia">Interpretação</span>') : '') +
+    (r.relacionadas.length ? blocoIA('Passagens relacionadas', refsLista(r.relacionadas), '<span class="tag-ia">Sugestão</span>') : '') +
+    (r.reflexao ? blocoIA('Para refletir', par(r.reflexao) + (r.perguntas || []).map(q => `<p>• ${esc(q)}</p>`).join(''), '<span class="tag-ia">Reflexão sugerida</span>') : ''),
+  comparar: r => blocoIA('Em comum', (r.emComum || []).map(x => `<p>• ${esc(x)}</p>`).join(''), '<span class="tag-ia">Análise</span>') +
+    blocoIA('Diferenças', (r.diferencas || []).map(x => `<p>• ${esc(x)}</p>`).join(''), '<span class="tag-ia">Análise</span>') +
+    ((r.contextos || []).length ? blocoIA('Contextos', r.contextos.map(c => `<p><b>${esc(c.ref)}:</b> ${esc(c.contexto)}</p>`).join(''), '<span class="tag-ia">Informação</span>') : '') +
+    (r.observacoes ? blocoIA('Observações', par(r.observacoes), '<span class="tag-ia">Interpretação</span>') : ''),
+  organizarEstudo: r => r.secoes.map(s => blocoIA(s.titulo, s.pontos.map(p => `<p>• ${esc(p)}</p>`).join('') + (s.referencias.length ? '<div>' + chipsRefs(s.referencias) + '</div>' : ''))).join('') + (r.observacoes ? `<p class="muted small">${esc(r.observacoes)}</p>` : ''),
+  revisarTexto: (r, e) => `<div class="compara"><div><h4 style="margin:0 0 6px">Seu texto</h4><pre>${esc(e.texto)}</pre></div><div><h4 style="margin:0 0 6px">Sugestão revisada</h4><pre>${diffPalavras(e.texto, r.textoRevisado)}</pre></div></div>` +
+    (r.alteracoes.length ? blocoIA('Principais mudanças', r.alteracoes.map(a => `<p>• ${esc(a)}</p>`).join('')) : ''),
+  estruturarLivro: r => blocoIA('Visão geral', par(r.visaoGeral)) +
+    ((r.sugestoes || []).length ? blocoIA('Sugestões por capítulo', r.sugestoes.map(s => `<p><b>${esc(s.capitulo)}:</b> ${esc(s.sugestao)}</p>`).join('')) : '') +
+    ((r.ordemSugerida || []).length ? blocoIA('Ordem sugerida', r.ordemSugerida.map((t, i) => `<p>${i + 1}. ${esc(t)}</p>`).join('')) : '') +
+    ((r.lacunas || []).length ? blocoIA('O que pode estar faltando', r.lacunas.map(x => `<p>• ${esc(x)}</p>`).join('')) : ''),
+  esbocoTestemunho: r => blocoIA('Roteiro sugerido', `<pre style="white-space:pre-wrap;font-family:var(--serif);font-size:14.5px;line-height:1.7;margin:0">${esc(r.roteiro)}</pre>`, '<span class="tag-ia">Rascunho</span>') +
+    (r.referencias.length ? blocoIA('Referências', chipsRefs(r.referencias)) : ''),
+  planoLeitura: r => blocoIA(r.titulo, par(r.descricao) + r.dias.map(d => `<div class="linha"><b style="min-width:52px">Dia ${d.dia}</b><div class="grow">${chipsRefs(d.leituras)} <span class="muted small">${esc(d.foco)}</span></div></div>`).join('')),
+  perguntar: r => blocoIA('Resposta', par(r.resposta), '<span class="tag-ia">Baseada nos seus registros</span>') +
+    (r.fontes.length ? blocoIA('Registros usados', r.fontes.map(f => `<div class="linha"><span>${ICONES[f.modulo] || '•'}</span><div class="grow" data-act="abrir" data-tipo="${esc(f.modulo)}" data-id="${esc(f.id)}" style="cursor:pointer"><strong>${esc(f.titulo)}</strong><span class="muted small">${esc(f.rotulo)}</span></div></div>`).join('')) : '') +
+    (r.referencias.length ? blocoIA('Passagens', refsLista(r.referencias)) : '')
+};
+
+/** Destaca as palavras novas do texto revisado (diff simples por palavras). */
+function diffPalavras(a, b) {
+  const A = String(a || '').split(/(\s+)/), B = String(b || '').split(/(\s+)/);
+  if (A.length * B.length > 4e6) return esc(b);
+  const n = A.length, m = B.length;
+  const dp = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) dp[i][j] = A[i] === B[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  let i = 0, j = 0, out = '';
+  while (j < m) {
+    if (i < n && A[i] === B[j]) { out += esc(B[j]); i++; j++; }
+    else if (i < n && dp[i + 1][j] >= dp[i][j + 1]) i++;
+    else { out += /^\s+$/.test(B[j]) ? B[j] : `<ins>${esc(B[j])}</ins>`; j++; }
+  }
+  return out;
+}
+
+/** Depois de abrir o resultado "explicar", carrega o texto bíblico da versão licenciada. */
+const _obsIA = new MutationObserver(() => {
+  $$('[data-texto-biblico]:not([data-ok])').forEach(async el => {
+    el.dataset.ok = '1';
+    try {
+      const p = await api('obterPassagem', el.dataset.textoBiblico);
+      el.innerHTML = blocoIA('Texto bíblico', p.passagens.map(x => `<div class="passagem"><b>${esc(x.label)}</b>${x.versos.map(v => `<sup>${v.v}</sup> ${esc(v.t)}`).join(' ')}</div>`).join('') + `<p class="muted small">${esc(p.atribuicao)}</p>`, `<span class="tag-biblia">${esc(p.versao)}</span>`);
+    } catch (e) { el.innerHTML = ''; }
+  });
+});
+_obsIA.observe(document.getElementById('modalBox'), { childList: true, subtree: true });
+
+async function atualizarBadgeIA() {
+  try {
+    const n = (await api('listarSugestoes', 'Pendente')).length;
+    const b = $('#badgeIA'); b.textContent = n; b.classList.toggle('hide', !n);
+  } catch (e) { /* silencioso */ }
+}
+
+/* =============================== INÍCIO =============================== */
+
+PAGES.inicio = async (p, tok) => {
+  const d = await api('getPainel');
+  if (!vivo(tok)) return;
+  const v = d.versiculo || {};
+  const l = d.leitura;
+  const ag = d.agenda || [];
+  const agora = new Date();
+  const prox = ag.filter(e => new Date(e.end) > agora);
+  const hoje = ag.filter(e => new Date(e.start).toDateString() === agora.toDateString()).length;
+  $('#content').innerHTML = `
+    <div class="grid hero">
+      <div class="panel" style="background:linear-gradient(110deg,var(--surface) 35%,var(--hover));">
+        <div class="eyebrow">Palavra do dia</div>
+        ${v.texto ? `<p class="serif" style="font-size:27px;font-style:italic;line-height:1.4;margin:10px 0 10px;color:var(--accent)">“${esc(v.texto)}”</p>` : `<p class="serif" style="font-size:20px;margin:10px 0 8px">${esc(v.label || '')}</p>`}
+        <div class="btnrow"><b style="color:var(--gold-text)">${esc(v.label || '')}</b>${v.versao ? `<span class="muted small">${esc(v.versao)}</span>` : ''}<span style="flex:1"></span>
+        ${v.id ? `<button class="btn sm sec" data-act="nav" data-page="biblia" data-params='${esc(JSON.stringify({ ref: v.id }))}'>Ler o capítulo</button>` : ''}</div>
+        ${!S.boot.biblia.fonte ? `<p class="notice">Configure a Bíblia em <a href="#" data-act="nav" data-page="config">Configurações</a> para ver o texto.</p>` : ''}
+        ${v.id ? `<div class="mestres" id="mestresHome"><div class="loading" style="padding:12px 0;text-align:left"><span class="spinner"></span> Buscando a palavra dos mestres...</div></div>` : ''}
+      </div>
+      <div class="panel">
+        <div class="eyebrow">Leitura bíblica</div>
+        ${l ? `<h3 style="margin:8px 0 4px">${l.continuar ? 'Continuar em ' + esc(l.continuar.label) : 'Comece sua leitura'}</h3>
+          <div class="progress" style="margin:10px 0 6px"><div style="width:${Math.min(100, l.pct)}%"></div></div>
+          <p class="muted small" style="margin:0 0 12px">${l.lidos} de ${l.total} capítulos (${l.pct}%) · ${l.semana} nesta semana${l.meta ? ' de ' + l.meta : ''}</p>
+          <button class="btn sm" data-act="nav" data-page="biblia" ${l.continuar ? `data-params='${esc(JSON.stringify({ ref: l.continuar.code + '.' + l.continuar.cap }))}'` : ''}>${l.continuar ? 'Continuar leitura' : 'Abrir a Bíblia'}</button>` : '<p class="muted">—</p>'}
+      </div>
+    </div>
+    <div class="grid g4 stats" style="margin:16px 0">
+      <div class="stat"><label class="muted small">Compromissos hoje</label><strong style="display:block;font-size:24px;color:var(--accent)">${hoje}</strong></div>
+      <div class="stat"><label class="muted small">Próximos 14 dias</label><strong style="display:block;font-size:24px;color:var(--accent)">${prox.length}</strong></div>
+      <div class="stat"><label class="muted small">Estudos em andamento</label><strong style="display:block;font-size:24px;color:var(--accent)">${d.estudos.length}</strong></div>
+      <div class="stat" ${d.sugestoesPendentes ? 'data-act="nav" data-page="assistente" style="cursor:pointer"' : ''}><label class="muted small">Sugestões da IA aguardando</label><strong style="display:block;font-size:24px;color:var(--accent)">${d.sugestoesPendentes}</strong></div>
+    </div>
+    <div class="btnrow" style="margin-bottom:16px">
+      <button class="btn" data-act="nav" data-page="diario" data-params='{"novo":1}'>♡ Nova anotação</button>
+      <button class="btn sec" data-act="nav" data-page="estudos" data-params='{"novo":1}'>✧ Novo estudo</button>
+      <button class="btn sec" data-act="nav" data-page="agenda" data-params='{"novo":1}'>▦ Novo compromisso</button>
+      <button class="btn sec" data-act="nav" data-page="escritos">✎ Escrever</button>
+    </div>
+    <div class="grid g2">
+      <div class="panel"><div class="panelhead"><h3>Próximos compromissos</h3><button class="btn sm ghost" data-act="nav" data-page="agenda">Agenda</button></div>
+        ${prox.length ? prox.slice(0, 5).map(e => { const s = new Date(e.start); return `<div class="linha"><div class="datebox"><b>${s.getDate()}</b><small>${s.toLocaleDateString('pt-BR', { month: 'short' })}</small></div><div class="grow"><strong>${esc(e.title)}</strong><span class="muted small">${s.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} · ${esc(e.category)}</span></div></div>`; }).join('') : '<div class="empty">Nenhum compromisso nos próximos dias.</div>'}</div>
+      <div class="panel"><div class="panelhead"><h3>Últimas anotações</h3><button class="btn sm ghost" data-act="nav" data-page="diario">Diário</button></div>
+        ${d.diario.length ? d.diario.map(r => `<div class="linha" style="cursor:pointer" data-act="abrir" data-tipo="diario" data-id="${esc(r.ID)}"><span>♡</span><div class="grow"><strong>${esc(r._titulo)}</strong><span class="muted small">${esc([fmtDia(r.Data), r.Categoria].filter(Boolean).join(' · '))}</span></div></div>`).join('') : '<div class="empty">Seu diário está esperando o primeiro registro.</div>'}</div>
+      <div class="panel"><div class="panelhead"><h3>Estudos em andamento</h3><button class="btn sm ghost" data-act="nav" data-page="estudos">Estudos</button></div>
+        ${d.estudos.length ? d.estudos.map(r => `<div class="linha" style="cursor:pointer" data-act="abrir" data-tipo="estudos" data-id="${esc(r.ID)}"><span>✧</span><div class="grow"><strong>${esc(r._titulo)}</strong><span class="muted small">${esc([r.Tipo, r.Tema].filter(Boolean).join(' · '))}</span></div></div>`).join('') : '<div class="empty">Nenhum estudo em andamento.</div>'}</div>
+      <div class="panel"><div class="panelhead"><h3>Projetos de escrita</h3><button class="btn sm ghost" data-act="nav" data-page="escritos">Escritos</button></div>
+        ${d.projetos.length ? d.projetos.map(r => `<div class="linha" style="cursor:pointer" data-act="abrir" data-tipo="projetos" data-id="${esc(r.ID)}"><span>✎</span><div class="grow"><strong>${esc(r._titulo)}</strong><span class="muted small">${esc(r['Situação'] || 'Em andamento')}</span></div></div>`).join('') : '<div class="empty">Nenhum projeto ativo.</div>'}</div>
+    </div>`;
+  if (v.id) carregarMestres($('#mestresHome'), v.id, tok);
+};
+
+/* ========================== PALAVRA DOS MESTRES ========================== */
+
+/** Comentário clássico (Wesley/Spurgeon) + citações cadastradas sobre o trecho. */
+async function carregarMestres(el, ref, tok) {
+  let r;
+  try { r = await api('palavraDosMestres', ref); } catch (e) { if (el.isConnected) el.innerHTML = ''; return; }
+  if ((tok && !vivo(tok)) || !el.isConnected) return;
+  el.innerHTML = htmlMestres(r, ref);
+}
+function htmlMestres(r, ref) {
+  const c = r.comentario;
+  const id = 'mx' + Math.random().toString(36).slice(2, 7);
+  let html = `<div class="eyebrow" style="margin-bottom:8px">Palavra dos mestres</div>`;
+  if (c) {
+    const texto = c.traducao || c.original;
+    const curto = texto.length > 420 ? texto.slice(0, 400).replace(/\s+\S*$/, '') + '…' : texto;
+    html += `<blockquote class="citacao" id="${id}">“${esc(curto)}”${texto.length > 420 ? ` <button class="link" data-act="mxMais" data-alvo="${id}" data-texto="${esc(texto)}">ler tudo</button>` : ''}</blockquote>
+      <div class="autor">${esc(c.autor)} <span class="muted">· comentário a ${esc(c.referencia)} · <i>${esc(c.obra)}</i></span></div>
+      <div class="small muted" style="margin-top:4px">${c.traducao ? 'Tradução assistida por IA · ' : (r.iaAtiva ? '' : 'Ative a IA para ver em português · ')}
+        <details style="display:inline"><summary style="display:inline;cursor:pointer;color:var(--accent)">original</summary><p class="serif" style="font-size:16px;margin:6px 0">${esc(c.original)}</p></details>
+        · <a href="${esc(c.url)}" target="_blank" rel="noopener">fonte</a></div>`;
+  } else {
+    html += `<p class="muted small" style="margin:0 0 6px">${r.erro ? esc(r.erro) : 'Nenhum comentário clássico encontrado para este trecho.'}</p>`;
+  }
+  (r.citacoes || []).forEach(q => {
+    html += `<blockquote class="citacao" style="margin-top:12px">“${esc(q['Texto'])}”</blockquote>
+      <div class="autor">${esc(q['Autor'])}${q['Fonte'] ? ` <span class="muted">· ${esc(q['Fonte'])}</span>` : ''} <button class="link" data-act="mxEditar" data-id="${esc(q.ID)}">editar</button></div>`;
+  });
+  html += `<div style="margin-top:12px"><button class="btn sm sec" data-act="mxNova" data-ref="${esc(ref)}">＋ Citação sobre este trecho</button></div>`;
+  return html;
+}
+GLOBAL_ACTS.mxMais = el => { const b = document.getElementById(el.dataset.alvo); if (b) b.textContent = '“' + el.dataset.texto + '”'; };
+GLOBAL_ACTS.mxNova = el => editarCitacao(null, el.dataset.ref);
+GLOBAL_ACTS.mxEditar = el => editarCitacao(el.dataset.id);
+
+async function editarCitacao(id, ref) {
+  let c = { 'Referência': '' };
+  if (id) { const r = await tentar('obterRegistro', 'citacoes', id); if (!r) return; c = r.registro; }
+  else if (ref) { const v = await tentar('validarReferencias', ref); c['Referência'] = v && v.refs[0] ? v.refs[0].label : ref; }
+  openModal(`<h2>${id ? 'Editar citação' : 'Citação sobre este trecho'}</h2>
+    <p class="muted small">Cadastre frases de autores que você lê (por exemplo, Billy Graham, A. W. Tozer, C. S. Lewis), com a fonte. Elas aparecem junto deste trecho na Palavra do dia e na Bíblia.</p>
+    <form id="qForm"><div class="formgrid">
+      <div class="field"><label>Autor *</label><input name="Autor" required list="autoresSug" value="${esc(c['Autor'] || '')}" autofocus>
+        <datalist id="autoresSug"><option>Billy Graham</option><option>Charles H. Spurgeon</option><option>John Wesley</option><option>A. W. Tozer</option><option>C. S. Lewis</option><option>Dietrich Bonhoeffer</option></datalist></div>
+      <div class="field"><label>Trecho bíblico *</label>${campoRefs('Referência', c['Referência'])}</div>
+      <div class="field full"><label>Citação *</label><textarea name="Texto" required>${esc(c['Texto'] || '')}</textarea></div>
+      <div class="field full"><label>Fonte (livro, sermão, página)</label><input name="Fonte" value="${esc(c['Fonte'] || '')}" placeholder="Ex.: Paz com Deus, cap. 3, p. 45"></div></div>
+      <div class="actions">${id ? '<button type="button" class="btn danger" data-act="qDel">Excluir</button>' : ''}<span class="spacer"></span><button type="button" class="btn ghost" data-act="fecharModal">Cancelar</button><button class="btn" id="qOk">Salvar</button></div></form>`);
+  ligarRefs($('#qForm'));
+  $('#qForm').onsubmit = async ev => {
+    ev.preventDefault();
+    const d = lerForm(ev.target); if (id) d.ID = id;
+    const r = await ocupado($('#qOk'), tentar('salvarRegistro', 'citacoes', d), 'Salvando...');
+    if (r) { closeModal(); toast('Citação salva.'); if (S.page === 'inicio') go('inicio'); }
+  };
+  act('qDel', async () => { if (await confirmar('Mover esta citação para a lixeira?', { sim: 'Mover' })) { if (await tentar('excluirRegistro', 'citacoes', id)) { closeModal(); if (S.page === 'inicio') go('inicio'); } } });
+}
+
+/** Janela com a palavra dos mestres para qualquer trecho (usada na Bíblia). */
+async function dialogoMestres(ref, label) {
+  openModal(`<h2>Palavra dos mestres <span class="tag-biblia">${esc(label || '')}</span></h2><div id="mxDlg"><div class="loading"><span class="spinner"></span> Buscando o comentário...</div></div>
+    <div class="actions"><button class="btn" data-act="fecharModal">Fechar</button></div>`, { tamanho: 'wide' });
+  try { const r = await api('palavraDosMestres', ref); const el = $('#mxDlg'); if (el) el.innerHTML = htmlMestres(r, ref); }
+  catch (e) { const el = $('#mxDlg'); if (el) el.innerHTML = `<p class="aviso">${esc(msgErro(e))}</p>`; }
+}
+
+/* =============================== AGENDA =============================== */
+
+const AG = { mes: new Date(), vista: 'mes', dia: new Date(), eventos: [] };
+const startOfDay = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const localDate = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const toLocal = s => { const d = new Date(s); return localDate(d) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+const overlapsDay = (e, day) => { const a = startOfDay(day), b = addDays(a, 1); return new Date(e.start) < b && new Date(e.end) > a; };
+const hora = d => new Date(d).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+PAGES.agenda = async (p, tok) => {
+  if (p.novo) setTimeout(() => editarEvento(null), 50);
+  let ini, fim, titulo;
+  if (AG.vista === 'mes') {
+    const first = new Date(AG.mes.getFullYear(), AG.mes.getMonth(), 1);
+    ini = addDays(first, -first.getDay()); fim = addDays(ini, 42);
+    const m = AG.mes.toLocaleDateString('pt-BR', { month: 'long' }); titulo = m.charAt(0).toUpperCase() + m.slice(1) + ' de ' + AG.mes.getFullYear();
+  } else if (AG.vista === 'semana') {
+    ini = addDays(startOfDay(AG.dia), -AG.dia.getDay()); fim = addDays(ini, 7);
+    titulo = `${ini.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })} – ${addDays(fim, -1).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })}`;
+  } else {
+    ini = startOfDay(AG.dia); fim = addDays(ini, 1);
+    titulo = AG.dia.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  }
+  $('#content').innerHTML = `<div class="toolbar"><h2 style="margin:0;font-size:19px;text-transform:none" class="grow">${esc(titulo)}</h2>
+    <div class="seg"><button class="${AG.vista === 'mes' ? 'on' : ''}" data-act="agVista" data-v="mes">Mês</button><button class="${AG.vista === 'semana' ? 'on' : ''}" data-act="agVista" data-v="semana">Semana</button><button class="${AG.vista === 'dia' ? 'on' : ''}" data-act="agVista" data-v="dia">Dia</button></div>
+    <button class="btn sec" data-act="agMover" data-n="-1" aria-label="Anterior">‹</button><button class="btn sec" data-act="agHoje">Hoje</button><button class="btn sec" data-act="agMover" data-n="1" aria-label="Próximo">›</button>
+    <button class="btn" data-act="agNovo">＋ Compromisso</button></div>
+    <div id="agCorpo"><div class="loading"><span class="spinner"></span></div></div>
+    <p class="notice">Os compromissos são gravados na planilha e no seu Google Calendar, com o lembrete escolhido.</p>`;
+  act('agVista', b => { AG.vista = b.dataset.v; go('agenda'); });
+  act('agHoje', () => { AG.mes = new Date(); AG.dia = new Date(); go('agenda'); });
+  act('agMover', b => {
+    const n = Number(b.dataset.n);
+    if (AG.vista === 'mes') AG.mes = new Date(AG.mes.getFullYear(), AG.mes.getMonth() + n, 1);
+    else AG.dia = addDays(AG.dia, AG.vista === 'semana' ? 7 * n : n);
+    go('agenda');
+  });
+  act('agNovo', () => editarEvento(null));
+  act('agDia', el => editarEvento(null, el.dataset.dia));
+  act('agEv', el => editarEvento(el.dataset.id));
+  const evs = await api('getAgenda', ini.toISOString(), fim.toISOString());
+  if (!vivo(tok)) return;
+  AG.eventos = evs;
+  const pillsDe = d => evs.filter(e => overlapsDay(e, d));
+  const hojeS = new Date().toDateString();
+  let html = '';
+  if (AG.vista === 'mes') {
+    html = '<div class="calendar">' + ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].map(n => `<div class="dow">${n}</div>`).join('');
+    for (let i = 0; i < 42; i++) {
+      const d = addDays(ini, i), es = pillsDe(d);
+      html += `<div class="day ${d.getMonth() === AG.mes.getMonth() ? '' : 'out'} ${d.toDateString() === hojeS ? 'today' : ''}" data-act="agDia" data-dia="${localDate(d)}"><span class="daynum">${d.getDate()}</span>
+        ${es.slice(0, 2).map(e => `<button class="pill" data-act="agEv" data-id="${esc(e.id)}" title="${esc(e.title)}">${esc(e.title)}</button>`).join('')}${es.length > 2 ? `<span class="pill more">+${es.length - 2} mais</span>` : ''}</div>`;
+    }
+    html += '</div>';
+  } else if (AG.vista === 'semana') {
+    html = '<div class="semana">' + Array.from({ length: 7 }, (_, i) => { const d = addDays(ini, i), es = pillsDe(d);
+      return `<div class="col ${d.toDateString() === hojeS ? 'today' : ''}"><h5 data-act="agDia" data-dia="${localDate(d)}" style="cursor:pointer">${d.toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric' })}</h5>
+        ${es.map(e => `<button class="pill" data-act="agEv" data-id="${esc(e.id)}"><b>${hora(e.start)}</b> ${esc(e.title)}</button>`).join('') || '<span class="muted small">—</span>'}</div>`; }).join('') + '</div>';
+  } else {
+    html = `<div class="panel">${evs.length ? evs.map(e => `<div class="linha" style="cursor:pointer" data-act="agEv" data-id="${esc(e.id)}"><div class="datebox"><b style="font-size:14px">${hora(e.start)}</b><small>${hora(e.end)}</small></div><div class="grow"><strong>${esc(e.title)}</strong><span class="muted small">${esc(e.category)}${e.location ? ' · ' + esc(e.location) : ''}${e.description ? ' · ' + esc(e.description) : ''}</span></div></div>`).join('') : `<div class="empty">Nenhum compromisso neste dia. <a href="#" data-act="agDia" data-dia="${localDate(AG.dia)}">Criar um</a></div>`}</div>`;
+  }
+  $('#agCorpo').innerHTML = html;
+};
+
+function editarEvento(id, dia) {
+  const e = id ? AG.eventos.find(x => x.id === id) : null;
+  if (id && !e) return toast('Compromisso não encontrado. Atualize a página.', 'error');
+  const d0 = dia || localDate(new Date());
+  const cats = ['Pessoal','Igreja','Estudo bíblico','Leitura','Oração','Família','Outro'];
+  const lembs = [[0,'Sem lembrete'],[10,'10 minutos antes'],[30,'30 minutos antes'],[60,'1 hora antes'],[1440,'1 dia antes']];
+  const rem = e ? e.reminder : 30;
+  const box = openModal(`<h2>${e ? 'Editar compromisso' : 'Novo compromisso'}</h2><form id="evForm"><div class="formgrid">
+    <div class="field full"><label>Título *</label><input name="title" required maxlength="200" value="${esc(e ? e.title : '')}" autofocus placeholder="Ex.: Estudo bíblico"></div>
+    <div class="field"><label>Início *</label><input name="start" type="datetime-local" required value="${e ? toLocal(e.start) : d0 + 'T09:00'}"></div>
+    <div class="field"><label>Término *</label><input name="end" type="datetime-local" required value="${e ? toLocal(e.end) : d0 + 'T10:00'}"></div>
+    <div class="field"><label>Categoria</label><select name="category">${cats.map(c => `<option ${e && e.category === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
+    <div class="field"><label>Lembrete</label><select name="reminder">${lembs.map(([v, l]) => `<option value="${v}" ${Number(rem) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+    <div class="field full"><label>Local</label><input name="location" maxlength="300" value="${esc(e ? e.location : '')}" placeholder="Opcional"></div>
+    <div class="field full"><label>Observações</label><textarea name="description">${esc(e ? e.description : '')}</textarea></div></div>
+    <div class="actions">${e ? '<button type="button" class="btn danger" data-act="evDel">Excluir</button>' : ''}<span class="spacer"></span><button type="button" class="btn ghost" data-act="fecharModal">Cancelar</button><button class="btn" id="evSalvar">Salvar compromisso</button></div></form>`);
+  $('#evForm').onsubmit = async ev => {
+    ev.preventDefault();
+    const f = new FormData(ev.target);
+    const s = new Date(f.get('start')), t = new Date(f.get('end'));
+    if (isNaN(s) || isNaN(t)) return toast('Confira as datas.', 'error');
+    if (t <= s) return toast('O término precisa ser depois do início.', 'error');
+    const dados = { id: e ? e.id : '', title: f.get('title').trim(), start: s.toISOString(), end: t.toISOString(), category: f.get('category'), reminder: f.get('reminder'), location: f.get('location'), description: f.get('description') };
+    const r = await ocupado($('#evSalvar'), tentar('saveAgendaEvent', dados), 'Salvando...');
+    if (!r) return;
+    closeModal(); toast(r.created ? 'Compromisso criado e enviado ao Google Calendar.' : 'Compromisso atualizado.');
+    if (S.page === 'agenda') go('agenda');
+  };
+  act('evDel', async b => {
+    if (!(await confirmar(`Excluir "${e.title}"? Ele sai do seu Google Calendar; o registro continua guardado na planilha.`, { sim: 'Excluir' }))) return;
+    if (await ocupado(b, tentar('deleteAgendaEvent', e.id), 'Excluindo...')) { closeModal(); toast('Compromisso excluído.'); go('agenda'); }
+  });
+  return box;
+}
+
+/* ================================ BUSCA ================================ */
+
+PAGES.busca = async (p, tok) => {
+  const modo = p.modo || 'palavras';
+  $('#content').innerHTML = `<form class="toolbar" id="bForm"><input class="grow" id="bq" value="${esc(p.q || '')}" placeholder="O que você procura?" autofocus>
+      <div class="seg"><button type="button" class="${modo === 'palavras' ? 'on' : ''}" data-act="bModo" data-m="palavras">Palavras</button><button type="button" class="${modo === 'significado' ? 'on' : ''}" data-act="bModo" data-m="significado">Significado ✦</button></div>
+      <label class="check" style="padding:0"><input type="checkbox" id="bBib" ${p.biblia === false ? '' : 'checked'}> Incluir Bíblia</label>
+      <button class="btn">Buscar</button></form>
+    <div id="bRes">${p.q ? '<div class="loading"><span class="spinner"></span> Buscando...</div>' : `<div class="empty">Busque por <b>palavras</b> (exatas, sem se preocupar com acentos) ou por <b>significado</b> (ideias parecidas, mesmo com outras palavras — usa a IA).</div>`}</div>`;
+  $('#bForm').onsubmit = ev => { ev.preventDefault(); go('busca', { q: $('#bq').value.trim(), modo, biblia: $('#bBib').checked }); };
+  act('bModo', b => go('busca', { q: $('#bq').value.trim(), modo: b.dataset.m, biblia: $('#bBib').checked }));
+  if (!p.q) return;
+  let reg = [], bib = null, erroReg = '', erroBib = '';
+  const tarefas = [];
+  if (modo === 'significado') {
+    if (!S.boot.ia.ativa) erroReg = 'A busca por significado usa a IA. Ative-a em Configurações > Assistente IA.';
+    else tarefas.push(api('buscarPorSignificado', p.q, 20).then(r => reg = r.resultados).catch(e => erroReg = msgErro(e)));
+  } else tarefas.push(api('buscarPalavras', p.q, { limite: 60 }).then(r => reg = r.resultados).catch(e => erroReg = msgErro(e)));
+  if (p.biblia !== false) tarefas.push(api('buscarBiblia', p.q, 60).then(r => bib = r).catch(e => erroBib = msgErro(e)));
+  await Promise.all(tarefas);
+  if (!vivo(tok)) return;
+  const grupos = {};
+  reg.forEach(x => (grupos[x.modulo] = grupos[x.modulo] || []).push(x));
+  $('#bRes').innerHTML = `
+    ${bib && bib.tipo === 'referencia' ? `<div class="panel"><b>${esc(bib.ref.label)}</b> <button class="btn sm" data-act="nav" data-page="biblia" data-params='${esc(JSON.stringify({ ref: bib.ref.id }))}'>Abrir na Bíblia</button></div>` : ''}
+    <div class="panel"><div class="panelhead"><h3>Nos seus registros ${modo === 'significado' ? '<span class="tag-ia">por significado</span>' : ''}</h3><span class="muted small">${reg.length} resultado(s)</span></div>
+      ${erroReg ? `<p class="aviso">${esc(erroReg)}</p>` : reg.length ? Object.keys(grupos).map(m => `<h4 style="margin:14px 0 4px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:1px">${esc(ROTULOS[m] || m)}</h4>` + grupos[m].map(x => `<div class="linha" style="cursor:pointer" data-act="abrir" data-tipo="${esc(x.modulo)}" data-id="${esc(x.id)}" data-projeto="${esc(x.projetoId || '')}"><span>${ICONES[x.modulo] || '•'}</span><div class="grow"><strong>${esc(x.titulo)}</strong><span class="muted small">${esc(x.trecho)}</span></div>${x.score && modo === 'significado' ? `<span class="chip">${Math.round(x.score * 100)}%</span>` : ''}</div>`).join('')).join('') : '<div class="empty">Nada encontrado.</div>'}</div>
+    ${p.biblia !== false && !(bib && bib.tipo === 'referencia') ? `<div class="panel"><div class="panelhead"><h3>Na Bíblia</h3>${bib ? `<span class="muted small">${bib.resultados.length} versículo(s)</span>` : ''}</div>
+      ${erroBib ? `<p class="aviso small">${esc(erroBib)}</p>` : bib && bib.resultados.length ? `<p class="muted small">A busca usa o índice da ${esc(bib.indice)}; ao abrir, o texto aparece na ${esc(bib.versaoLeitura)}.</p>` + bib.resultados.map(x => `<div class="linha"><div class="grow" data-act="verRef" data-ref="${esc(x.id)}" style="cursor:pointer"><strong>${esc(x.label)}</strong><span class="muted small serif">${esc(x.texto)}</span></div></div>`).join('') : '<div class="empty">Nenhum versículo encontrado.</div>'}</div>` : ''}`;
+};
+$('#buscaGlobal').addEventListener('submit', ev => { ev.preventDefault(); const q = $('#buscaGlobalInput').value.trim(); if (q) { go('busca', { q }); $('#buscaGlobalInput').value = ''; } });
+
+/* ============================ CONFIGURAÇÕES ============================ */
+
+PAGES.config = async (p, tok) => {
+  const admin = S.boot.usuario && S.boot.usuario.perfil === 'Administradora';
+  const c = admin ? await api('getConfiguracoes') : {};
+  if (!vivo(tok)) return;
+  const ia = c._ia, bib = c._biblia, bk = c._backup;
+  const sec = p.secao || 'perfil';
+  const secoes = admin
+    ? [['perfil','Meu perfil'],['usuarios','Usuários'],['biblia','Bíblia'],['ia','Assistente IA'],['compartilhar','Compartilhamento'],['backup','Backup'],['lixeira','Lixeira']]
+    : [['perfil','Meu perfil'],['lixeira','Lixeira']];
+  $('#content').innerHTML = `<div class="tabs">${secoes.map(([k, l]) => `<button class="${sec === k ? 'on' : ''}" data-act="cfgSec" data-s="${k}">${l}</button>`).join('')}</div><div id="cfgCorpo"></div>`;
+  act('cfgSec', b => go('config', { secao: b.dataset.s }));
+  const corpo = $('#cfgCorpo');
+  const salvar = async (dados, b) => { const r = await ocupado(b, tentar('salvarConfiguracoes', dados), 'Salvando...'); if (r) { toast('Configurações salvas.'); await recarregarBoot(); } return r; };
+
+  if (sec === 'perfil') {
+    const u = S.boot.usuario || {};
+    corpo.innerHTML = `<div class="panel"><div class="panelhead"><h3>Meu perfil</h3><span class="chip">${esc(u.perfil || '')}</span></div><div class="formgrid">
+      <div class="field"><label>Nome</label><input id="cNome" value="${esc(u.nome || '')}"></div>
+      <div class="field"><label>E-mail</label><input value="${esc(u.email || '')}" disabled></div>
+      <div class="field"><label>Aparência</label><select id="cTema">${[['auto','Automático (segue o aparelho)'],['claro','Claro'],['escuro','Escuro']].map(([v, l]) => `<option value="${v}" ${(S.boot.tema || 'auto') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
+      <div class="btnrow" style="justify-content:flex-end;margin-top:14px"><button class="btn" data-act="cSalvarPerfil">Salvar</button></div></div>
+    <div class="panel"><div class="panelhead"><h3>Alterar senha</h3></div><div class="formgrid">
+      <div class="field"><label>Senha atual</label><input id="pAtual" type="password" autocomplete="current-password"></div><div></div>
+      <div class="field"><label>Nova senha</label><input id="pNova" type="password" autocomplete="new-password"></div>
+      <div class="field"><label>Confirme a nova senha</label><input id="pNova2" type="password" autocomplete="new-password"></div></div>
+      <div class="btnrow" style="justify-content:flex-end;margin-top:14px"><button class="btn sec" data-act="cSenha">Alterar senha</button></div></div>
+    ${admin ? `<div class="panel"><div class="panelhead"><h3>Configurações do ministério</h3></div><div class="formgrid">
+      <div class="field"><label>Meta semanal de leitura (capítulos)</label><input id="cMeta" type="number" min="0" max="200" value="${esc(c.MetaSemanal || '')}" placeholder="Ex.: 7"></div></div>
+      <div class="btnrow" style="justify-content:flex-end;margin-top:14px"><button class="btn sec" data-act="cSalvarGeral">Salvar</button></div>
+      <p class="notice">Os dados ficam na planilha <a href="${esc(c._planilha)}" target="_blank" rel="noopener">Pequeno Dom - Dados</a> do seu Google Drive. Versão ${esc(S.boot.version)}.</p></div>` : ''}`;
+    act('cSalvarPerfil', async b => {
+      const t = $('#cTema').value;
+      const r = await ocupado(b, tentar('salvarMeuPerfil', { Nome: $('#cNome').value, Tema: t }), 'Salvando...');
+      if (r) { S.boot.usuario = r; S.boot.tema = t; S.boot.userName = r.nome.split(' ')[0]; aplicarTema(t); desenharUsuario(); toast('Perfil salvo.'); }
+    });
+    act('cSenha', async b => {
+      if ($('#pNova').value !== $('#pNova2').value) return toast('As senhas não conferem.', 'error');
+      if (await ocupado(b, tentar('alterarMinhaSenha', $('#pAtual').value, $('#pNova').value), 'Alterando...')) { toast('Senha alterada.'); ['pAtual','pNova','pNova2'].forEach(i => $('#' + i).value = ''); }
+    });
+    act('cSalvarGeral', b => salvar({ MetaSemanal: $('#cMeta').value }, b));
+  }
+
+  if (sec === 'usuarios') {
+    const lista = await tentar('listarUsuarios') || [];
+    if (!vivo(tok)) return;
+    const corStatus = { Ativo: '', Convidado: 'gold', Bloqueado: 'warn' };
+    corpo.innerHTML = `<div class="panel"><div class="panelhead"><h3>Usuários</h3><button class="btn" data-act="uNovo">＋ Novo usuário</button></div>
+      <p class="muted small" style="margin-top:-6px">Todos acessam o <b>mesmo espaço</b>. <b>Administradora</b>: tudo, incluindo usuários, chaves e backup. <b>Membro</b>: lê e escreve. <b>Leitor</b>: só lê.</p>
+      ${lista.map(u => `<div class="linha" style="flex-wrap:wrap"><div class="avatar">${esc(u.nome.charAt(0).toUpperCase())}</div>
+        <div class="grow"><strong>${esc(u.nome)}${u.id === S.boot.usuario.id ? ' <span class="muted small">(você)</span>' : ''}</strong><span class="muted small">${esc(u.email)}${u.ultimoAcesso ? ' · último acesso ' + esc(fmtDataHora(u.ultimoAcesso)) : ''}</span></div>
+        <span class="chip ${corStatus[u.status] || ''}">${esc(u.status)}</span>
+        <select data-uperfil="${esc(u.id)}" style="width:auto">${['Administradora','Membro','Leitor'].map(pf => `<option ${u.perfil === pf ? 'selected' : ''}>${pf}</option>`).join('')}</select>
+        <button class="btn sm sec" data-act="uCodigo" data-id="${esc(u.id)}" data-nome="${esc(u.nome)}">Novo código</button>
+        ${u.id === S.boot.usuario.id ? '' : `<button class="btn sm ${u.status === 'Bloqueado' ? 'sec' : 'danger'}" data-act="uStatus" data-id="${esc(u.id)}" data-s="${u.status === 'Bloqueado' ? 'Ativo' : 'Bloqueado'}">${u.status === 'Bloqueado' ? 'Reativar' : 'Bloquear'}</button>`}</div>`).join('')}</div>`;
+    $$('[data-uperfil]').forEach(sel => sel.onchange = async () => { if (await tentar('salvarUsuario', { ID: sel.dataset.uperfil, Perfil: sel.value })) toast('Perfil atualizado.'); else go('config', { secao: 'usuarios' }); });
+    act('uStatus', async b => {
+      if (b.dataset.s === 'Bloqueado' && !(await confirmar('Bloquear este usuário? Ele sai do app imediatamente e não consegue entrar até ser reativado.', { sim: 'Bloquear' }))) return;
+      if (await tentar('salvarUsuario', { ID: b.dataset.id, Status: b.dataset.s })) go('config', { secao: 'usuarios' });
+    });
+    act('uCodigo', async b => {
+      if (!(await confirmar(`Gerar um novo código de acesso para ${b.dataset.nome}? Ele servirá para criar uma nova senha.`, { sim: 'Gerar código', perigo: false }))) return;
+      const r = await tentar('gerarCodigoAcesso', b.dataset.id);
+      if (r) mostrarCodigo(b.dataset.id, b.dataset.nome, r.email, r.codigo);
+    });
+    act('uNovo', () => {
+      openModal(`<h2>Novo usuário</h2><form id="uForm"><div class="formgrid">
+        <div class="field full"><label>Nome *</label><input name="Nome" required autofocus></div>
+        <div class="field"><label>E-mail *</label><input name="Email" type="email" required></div>
+        <div class="field"><label>Perfil</label><select name="Perfil"><option>Membro</option><option>Leitor</option><option>Administradora</option></select></div></div>
+        <div class="actions"><button type="button" class="btn ghost" data-act="fecharModal">Cancelar</button><button class="btn" id="uOk">Criar e gerar código</button></div></form>`);
+      $('#uForm').onsubmit = async ev => {
+        ev.preventDefault();
+        const d = lerForm(ev.target);
+        const r = await ocupado($('#uOk'), tentar('salvarUsuario', d), 'Criando...');
+        if (r) mostrarCodigo(r.id, d.Nome, r.email, r.codigo, true);
+      };
+    });
+  }
+
+  if (sec === 'biblia') {
+    corpo.innerHTML = `<div class="panel"><div class="panelhead"><h3>Texto bíblico</h3><span class="chip ${bib.fonte ? '' : 'warn'}">${bib.fonte ? 'Em uso: ' + esc(bib.versaoNome) : 'Não configurada'}</span></div>
+      <p class="muted" style="line-height:1.6">A <b>NVI</b> pertence à Biblica, Inc. e não pode ser copiada para a sua planilha. O Pequeno Dom busca o texto pela <b>YouVersion Platform</b> (gratuita para uso não comercial), capítulo por capítulo, e guarda só as suas marcações e referências.</p>
+      <ol class="muted small" style="line-height:1.7"><li>Crie uma conta em <a href="https:\/\/platform.youversion.com" target="_blank" rel="noopener">platform.youversion.com</a> e registre um app para obter a <b>App Key</b>.</li><li>Cole a chave abaixo e clique em Salvar.</li><li>Escolha a NVI na lista de versões liberadas para a sua chave.</li></ol>
+      <div class="formgrid"><div class="field"><label>App Key da YouVersion ${bib.youversionChave ? '(configurada ✓)' : ''}</label><input id="yvKey" type="password" placeholder="${bib.youversionChave ? '•••••••• (deixe vazio para manter)' : 'Cole aqui a App Key'}" autocomplete="off"></div>
+      <div class="field"><label>&nbsp;</label><div class="btnrow"><button class="btn" data-act="yvSalvar">Salvar chave</button>${bib.youversionChave ? '<button class="btn sec" data-act="yvListar">Ver versões disponíveis</button>' : ''}</div></div></div>
+      <div id="yvVersoes"></div>
+      ${bib.youversionChave ? `<hr><div class="btnrow"><button class="btn ghost sm" data-act="yvDiag">Testar leitura (diagnóstico)</button><span class="muted small">Use se os versículos aparecerem juntos ou com erro, e me envie o resultado.</span></div><div id="yvDiagRes"></div>` : ''}
+    </div>
+    <div class="panel"><div class="panelhead"><h3>Bíblia Livre — índice de busca e reserva</h3><span class="chip ${bib.blivreImportada ? '' : 'warn'}">${bib.blivreImportada ? 'Importada ✓' : 'Não importada'}</span></div>
+      <p class="muted" style="line-height:1.6">A YouVersion não permite copiar a Bíblia inteira, então a <b>busca por palavras dentro da Bíblia</b> usa um índice da <b>Bíblia Livre</b> (tradução baseada em Almeida, licença CC BY 4.0). Os resultados abrem na NVI. Ela também serve de reserva se a YouVersion estiver fora do ar.</p>
+      <div class="btnrow"><button class="btn sec" data-act="blImportar">${bib.blivreImportada ? 'Reimportar' : 'Importar Bíblia Livre'} (≈1 min)</button>
+      <label class="muted small">Texto para leitura: <select id="bFonte" style="width:auto;margin-left:6px">${bib.youversionChave ? `<option value="youversion" ${bib.fonte === 'youversion' ? 'selected' : ''}>NVI (YouVersion)</option>` : ''}${bib.blivreImportada ? `<option value="blivre" ${bib.fonte === 'blivre' ? 'selected' : ''}>Bíblia Livre</option>` : ''}</select></label></div>
+      <p class="notice">Bíblia Livre (BLIVRE), © Diego Santos, Mario Sérgio e Marco Teles — CC BY 4.0.</p></div>`;
+    act('yvSalvar', async b => {
+      const k = $('#yvKey').value.trim();
+      if (!k) return toast('Cole a App Key.', 'error');
+      const r = await ocupado(b, tentar('salvarChaveYouVersion', k), 'Validando...');
+      if (r) { toast('Chave salva.'); mostrarVersoesYV(r.versoes); await recarregarBoot(); }
+    });
+    act('yvListar', async b => { const v = await ocupado(b, tentar('listarVersoesYouVersion'), 'Consultando...'); if (v) mostrarVersoesYV(v); });
+    act('yvDiag', async b => { const r = await ocupado(b, tentar('diagnosticoYouVersion'), 'Testando...'); if (r) $('#yvDiagRes').innerHTML = `<p class="${r.versosDetectados > 1 ? '' : 'aviso'}">${r.versosDetectados} versículos reconhecidos em João 3.</p><textarea readonly style="min-height:160px;font-family:monospace;font-size:11px">${esc(JSON.stringify(r, null, 2))}</textarea>`; });
+    act('blImportar', async b => {
+      const r = await ocupado(b, tentar('importarBibliaLivre'), 'Importando... (pode levar 1 minuto)');
+      if (!r) return;
+      await recarregarBoot();
+      const rel = r.relatorio || {};
+      const completo = !(rel.capitulosFaltando || []).length && !rel.linhasNaoReconhecidas;
+      if (completo) { toast(`Bíblia Livre importada: ${r.versiculos.toLocaleString('pt-BR')} versículos.`); return go('config', { secao: 'biblia' }); }
+      openModal(`<h2>Bíblia Livre importada</h2><p>${r.versiculos.toLocaleString('pt-BR')} versículos em ${r.capitulos} capítulos.</p>
+        <p class="aviso small">O arquivo de origem veio com algumas diferenças. A Bíblia já pode ser usada; copie o relatório abaixo e envie para ajustarmos.</p>
+        <textarea readonly style="min-height:200px;font-family:monospace;font-size:11px">${esc(JSON.stringify(rel, null, 2))}</textarea>
+        <div class="actions"><button class="btn" data-act="fecharModal">Fechar</button></div>`, { aoFechar: () => go('config', { secao: 'biblia' }) });
+    });
+    const sf = $('#bFonte'); if (sf) sf.onchange = async () => { await salvar({ BibliaFonte: sf.value }); };
+  }
+
+  if (sec === 'ia') {
+    corpo.innerHTML = `<div class="panel"><div class="panelhead"><h3>Privacidade</h3></div>
+      <div class="aviso" style="line-height:1.65">Quando você usa uma ação de IA, o texto envolvido (por exemplo, uma anotação do diário) é enviado ao <b>Google Gemini</b>.<br>
+      <b>No plano gratuito</b> do Gemini, o Google pode usar esse conteúdo para melhorar os produtos e <b>revisores humanos podem lê-lo</b>; o próprio Google recomenda não enviar informações pessoais ou sensíveis nesse plano.<br>
+      <b>Com faturamento ativado</b> no Google AI Studio (custo muito baixo para uso pessoal), o conteúdo não é usado para treinar modelos.<br>
+      No Pequeno Dom a IA <b>só age quando você clica</b>, e nenhuma sugestão é aplicada sem a sua aprovação.</div>
+      <label class="check" style="margin-top:10px"><input type="checkbox" id="iaAviso" ${ia.avisoLido ? 'checked' : ''}> Li e entendi como meus textos são tratados ao usar a IA.</label></div>
+    <div class="panel"><div class="panelhead"><h3>Conexão com o Gemini</h3><span class="chip ${ia.ativa ? '' : 'warn'}">${ia.ativa ? 'IA ativa' : ia.chave ? 'Chave salva · IA desligada' : 'Sem chave'}</span></div>
+      <ol class="muted small" style="line-height:1.7"><li>Acesse <a href="https:\/\/aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> com sua conta Google e crie uma chave.</li><li>(Recomendado) ative o faturamento no projeto da chave para que seus textos não sejam usados pelo Google.</li><li>Cole a chave abaixo.</li></ol>
+      <div class="formgrid"><div class="field"><label>Chave do Gemini ${ia.chave ? '(configurada ✓)' : ''}</label><input id="gKey" type="password" autocomplete="off" placeholder="${ia.chave ? '•••••••• (deixe vazio para manter)' : 'Cole aqui a chave'}"></div>
+      <div class="field"><label>Modelo</label><input id="gModelo" value="${esc(c.IAModelo || ia.modelo)}"></div></div>
+      <div class="btnrow" style="margin-top:12px"><button class="btn" data-act="gSalvar">Salvar</button>${ia.chave ? `<button class="btn ${ia.ativa ? 'danger' : 'sec'}" data-act="gAtivar">${ia.ativa ? 'Desligar IA' : 'Ativar IA'}</button><button class="btn ghost" data-act="gRemover">Remover chave</button>` : ''}</div>
+      <p class="notice">O modelo padrão <code>gemini-flash-latest</code> sempre aponta para a versão Flash mais recente. A busca por significado usa <code>gemini-embedding-001</code>.</p></div>
+    <div class="panel"><div class="panelhead"><h3>Índice de significado</h3><span class="muted small">${ia.indice.indexados} registro(s) indexado(s)</span></div>
+      <p class="muted">Necessário para "buscar por significado" e para sugestões de conexões mais precisas. Atualize depois de escrever bastante, ou ative a atualização automática (a cada 6 horas).</p>
+      <div class="btnrow"><button class="btn sec" data-act="gIndice" ${ia.ativa ? '' : 'disabled'}>Atualizar índice agora</button><label class="check"><input type="checkbox" id="gAuto"> Atualizar automaticamente</label></div></div>`;
+    $('#iaAviso').onchange = e => salvar({ IAAvisoLido: e.target.checked ? 'sim' : 'nao' });
+    act('gSalvar', async b => {
+      const k = $('#gKey').value.trim();
+      if (k) { if (!(await ocupado(b, tentar('salvarChaveGemini', k), 'Validando...'))) return; toast('Chave validada e salva.'); }
+      await salvar({ IAModelo: $('#gModelo').value.trim() });
+      go('config', { secao: 'ia' });
+    });
+    act('gAtivar', async b => {
+      if (!ia.ativa && !$('#iaAviso').checked) return toast('Leia e marque o aviso de privacidade antes de ativar.', 'error');
+      if (await salvar({ IAAtiva: ia.ativa ? 'nao' : 'sim' }, b)) go('config', { secao: 'ia' });
+    });
+    act('gRemover', async () => { if (await confirmar('Remover a chave do Gemini? A IA será desligada.', { sim: 'Remover' })) { await tentar('removerChaveGemini'); await recarregarBoot(); go('config', { secao: 'ia' }); } });
+    act('gIndice', async b => { const r = await ocupado(b, tentar('atualizarIndiceSemantico'), 'Indexando...'); if (r) { toast(`${r.atualizados} registro(s) atualizado(s)${r.pendentes ? `, ${r.pendentes} ficaram para a próxima rodada` : ''}.`); go('config', { secao: 'ia' }); } });
+    $('#gAuto').onchange = async e => { const r = await tentar('ativarIndiceAutomatico', e.target.checked); if (r) toast(e.target.checked ? 'Atualização automática ativada.' : 'Atualização automática desligada.'); };
+  }
+
+  if (sec === 'compartilhar') {
+    corpo.innerHTML = `<div class="panel"><div class="panelhead"><h3>App público de leitura</h3><span class="chip ${c.URLPublica ? '' : 'warn'}">${c.URLPublica ? 'Configurado ✓' : 'Não configurado'}</span></div>
+      <p class="muted" style="line-height:1.6">Os links abrem um projeto separado, <b>"Pequeno Dom - Público"</b>, que só consegue mostrar o item compartilhado. Instale-o seguindo o README e cole aqui a URL do app da Web dele.</p>
+      <div class="btnrow"><input id="cUrl" class="grow" style="flex:1" value="${esc(c.URLPublica)}" placeholder="https:\/\/script.google.com/macros/s/.../exec"><button class="btn" data-act="cUrlSalvar">Salvar</button></div></div>
+      <div class="panel"><div class="panelhead"><h3>Itens compartilhados</h3></div><div id="shLista"><div class="loading"><span class="spinner"></span></div></div></div>`;
+    act('cUrlSalvar', b => salvar({ URLPublica: $('#cUrl').value.trim() }, b));
+    const lista = await tentar('listarCompartilhamentos') || [];
+    if (!vivo(tok)) return;
+    $('#shLista').innerHTML = lista.length ? lista.map(x => `<div class="linha"><div class="grow"><strong>${esc(x.titulo)}</strong><span class="muted small">${esc(x.rotulo)} · criado ${esc(fmtDataHora(x.criadoEm))} · ${x.acessos} acesso(s)${x.expiraEm ? ' · expira ' + esc(fmtDataHora(x.expiraEm)) : ''}</span></div>
+      <span class="chip ${x.status === 'Ativo' ? '' : 'warn'}">${esc(x.status)}</span>${x.link ? `<button class="btn sm sec" data-act="shCop" data-l="${esc(x.link)}">Copiar</button><button class="btn sm danger" data-act="shRev" data-id="${esc(x.id)}">Revogar</button>` : ''}</div>`).join('') : '<div class="empty">Nada compartilhado. Use o botão "Compartilhar" dentro de uma anotação, estudo, capítulo, testemunho ou coleção.</div>';
+    act('shCop', b => { try { navigator.clipboard.writeText(b.dataset.l); toast('Link copiado.'); } catch (e) { prompt('Copie o link:', b.dataset.l); } });
+    act('shRev', async b => { if (await confirmar('Revogar este link? Quem tentar abrir verá que o conteúdo não está mais disponível.', { sim: 'Revogar' })) { if (await tentar('revogarCompartilhamento', b.dataset.id)) { toast('Link revogado.'); go('config', { secao: 'compartilhar' }); } } });
+  }
+
+  if (sec === 'backup') {
+    corpo.innerHTML = `<div class="panel"><div class="panelhead"><h3>Backup</h3></div>
+      <p class="muted">Último backup: <b>${bk.ultimo ? esc(fmtDataHora(bk.ultimo)) : 'nunca'}</b> · Último teste aprovado: <b>${bk.ultimoTeste ? esc(fmtDataHora(bk.ultimoTeste)) : 'nunca'}</b></p>
+      <div class="btnrow"><button class="btn" data-act="bkAgora">Fazer backup agora</button><button class="btn sec" data-act="bkTestar">Testar backup</button>
+      <label class="check"><input type="checkbox" id="bkAuto" ${bk.automatico ? 'checked' : ''}> Backup automático diário (madrugada)</label></div>
+      <div id="bkRes"></div><p class="notice">As cópias ficam em <b>Pequeno Dom/Backups</b> no seu Drive. São mantidas as 60 mais recentes; as mais antigas vão para a lixeira do Drive.</p></div>
+      <div class="panel"><div class="panelhead"><h3>Restaurar</h3></div><div id="bkLista"><div class="loading"><span class="spinner"></span></div></div></div>`;
+    act('bkAgora', async b => { const r = await ocupado(b, tentar('fazerBackup', 'manual'), 'Copiando...'); if (r) { toast('Backup criado.'); go('config', { secao: 'backup' }); } });
+    act('bkTestar', async b => {
+      const r = await ocupado(b, tentar('testarBackup'), 'Testando...');
+      if (r) { S.testeBackup = r; return go('config', { secao: 'backup' }); }
+    });
+    const mostrarTeste = r => {
+      $('#bkRes').innerHTML = `<div class="${r.ok ? 'ia-bloco' : 'aviso'}"><h4>${r.ok ? '✓ Backup verificado' : 'Diferenças encontradas'}</h4><p class="small">${r.registros} linhas conferidas aba por aba.</p>${r.abas.map(a => `<span class="chip ${a.ok ? '' : 'warn'}">${esc(a.aba)}: ${a.atual}${a.ok ? '' : ' ≠ ' + a.backup}</span>`).join('')}</div>`;
+    };
+    if (S.testeBackup) { mostrarTeste(S.testeBackup); S.testeBackup = null; }
+    $('#bkAuto').onchange = async e => { const r = await tentar('ativarBackupAutomatico', e.target.checked); if (r) toast(r.automatico ? 'Backup diário ativado.' : 'Backup diário desligado.'); };
+    const lista = await tentar('listarBackups') || [];
+    if (!vivo(tok)) return;
+    $('#bkLista').innerHTML = lista.length ? lista.slice(0, 30).map(x => `<div class="linha"><div class="grow"><strong>${esc(x.nome.replace('Backup Pequeno Dom - ', ''))}</strong><a class="small" href="${esc(x.url)}" target="_blank" rel="noopener">abrir cópia</a></div><button class="btn sm sec" data-act="bkRest" data-id="${esc(x.id)}" data-n="${esc(x.nome)}">Restaurar...</button></div>`).join('') : '<div class="empty">Nenhum backup ainda.</div>';
+    act('bkRest', async b => {
+      openModal(`<h2>Restaurar backup</h2><div class="loading"><span class="spinner"></span></div>`);
+      const abas = await tentar('inspecionarBackup', b.dataset.id);
+      if (!abas) return closeModal();
+      $('#modalBox').innerHTML = `<h2>Restaurar backup</h2><p class="muted small">${esc(b.dataset.n)}</p>
+        <p class="aviso small">As abas marcadas serão substituídas pelo conteúdo do backup. Antes disso, um <b>backup de segurança</b> do estado atual será criado, para você poder desfazer.</p>
+        ${abas.map(a => `<label class="check"><input type="checkbox" value="${esc(a.aba)}" data-aba ${a.aba === 'configuracoes' ? '' : ''}> <span><b>${esc(a.aba)}</b> <span class="muted small">backup: ${a.backup} linha(s) · atual: ${a.atual == null ? '—' : a.atual}</span></span></label>`).join('')}
+        <div class="actions"><button class="btn ghost" data-act="fecharModal">Cancelar</button><button class="btn danger" data-act="bkConf">Restaurar abas marcadas</button></div>`;
+      act('bkConf', async bb => {
+        const sel = $$('[data-aba]:checked').map(i => i.value);
+        if (!sel.length) return toast('Marque pelo menos uma aba.', 'error');
+        if (!(await confirmar(`Substituir ${sel.length} aba(s) pelo conteúdo do backup?`, { sim: 'Restaurar' }))) return;
+        const r = await ocupado(bb, tentar('restaurarBackup', b.dataset.id, sel), 'Restaurando...');
+        if (r) { closeModal(); toast('Restauração concluída. Um backup de segurança foi criado antes.'); go('config', { secao: 'backup' }); }
+      });
+    });
+  }
+
+  if (sec === 'lixeira') {
+    const lista = await tentar('listarLixeira') || [];
+    if (!vivo(tok)) return;
+    corpo.innerHTML = `<div class="panel"><div class="panelhead"><h3>Lixeira</h3><span class="muted small">Nada é apagado de verdade: restaure quando quiser.</span></div>
+      ${lista.length ? lista.map(x => `<div class="linha"><span>${ICONES[x.modulo] || '•'}</span><div class="grow"><strong>${esc(x.titulo)}</strong><span class="muted small">${esc(x.rotulo)} · excluído em ${esc(fmtDataHora(x.excluidoEm))}</span></div><button class="btn sm sec" data-act="lxRest" data-m="${esc(x.modulo)}" data-id="${esc(x.id)}">Restaurar</button></div>`).join('') : '<div class="empty">A lixeira está vazia.</div>'}</div>`;
+    act('lxRest', async b => { if (await tentar('restaurarRegistro', b.dataset.m, b.dataset.id)) { toast('Restaurado.'); go('config', { secao: 'lixeira' }); } });
+  }
+};
+
+function mostrarCodigo(id, nome, email, codigo, novo) {
+  openModal(`<h2>${novo ? 'Usuário criado' : 'Novo código de acesso'}</h2>
+    <p>Envie para <b>${esc(nome)}</b> (${esc(email)}):</p>
+    <div class="codigo">${esc(codigo)}</div>
+    <p class="muted small">Ela abre o Pequeno Dom, toca em <b>Primeiro acesso ou esqueci a senha</b>, informa o e-mail e este código e cria a senha. O código vale por <b>7 dias</b> e só pode ser usado uma vez. Ele não aparece de novo depois que você fechar esta janela.</p>
+    <div class="actions"><button class="btn sec" data-act="cpCod">Copiar código</button><button class="btn sec" data-act="mailCod">Enviar por e-mail</button><span class="spacer"></span><button class="btn" data-act="fecharModal">Concluir</button></div>`,
+    { aoFechar: () => { if (S.page === 'config') go('config', { secao: 'usuarios' }); } });
+  act('cpCod', () => { try { navigator.clipboard.writeText(codigo); toast('Código copiado.'); } catch (e) { prompt('Copie o código:', codigo); } });
+  act('mailCod', async b => { if (await ocupado(b, tentar('enviarCodigoPorEmail', id, codigo), 'Enviando...')) toast('E-mail enviado para ' + email + '.'); });
+}
+
+function mostrarVersoesYV(lista) {
+  const el = $('#yvVersoes');
+  if (!el) return;
+  el.innerHTML = lista.length ? `<div class="field" style="margin-top:12px"><label>Versões em português liberadas para a sua chave</label>
+    <div class="btnrow"><select id="yvSel" style="flex:1">${lista.map(v => `<option value="${esc(v.id)}" ${/nvi/i.test(v.sigla) ? 'selected' : ''}>${esc(v.titulo)}${v.sigla ? ' (' + esc(v.sigla) + ')' : ''}</option>`).join('')}</select><button class="btn" data-act="yvEscolher">Usar esta versão</button></div>
+    ${lista.some(v => /nvi/i.test(v.sigla)) ? '' : '<p class="aviso small" style="margin-top:8px">A NVI não apareceu na lista da sua chave. Ela pode ainda não estar liberada na plataforma; escolha outra versão por enquanto ou use a Bíblia Livre.</p>'}</div>`
+    : '<p class="aviso">Nenhuma versão em português liberada para esta chave.</p>';
+  act('yvEscolher', async b => { const r = await ocupado(b, tentar('escolherVersaoYouVersion', $('#yvSel').value), 'Aplicando...'); if (r) { toast('Versão aplicada: ' + r.versaoNome); await recarregarBoot(); go('config', { secao: 'biblia' }); } });
+}
+
+/* ============================== INICIAR ============================== */
+
+async function recarregarBoot() {
+  try { S.boot = await api('getBootstrap'); } catch (e) { showError(e); }
+  if (S.boot) desenharUsuario();
+}
+
+async function iniciar() {
+  AUTH.token = lerToken();
+  if (!AUTH.token) return telaAcesso();
+  try {
+    S.boot = await api('getBootstrap');
+  } catch (e) {
+    if (!AUTH.token) return; // a sessão expirou: a tela de acesso já está aberta
+    $('#content').innerHTML = `<div class="panel"><div class="empty">${esc(msgErro(e))}</div></div>`;
+    return;
+  }
+  entrarNoApp();
+}
+
+function entrarNoApp() {
+  $('#acesso').classList.add('hide');
+  document.body.classList.toggle('perfil-leitor', S.boot.usuario && S.boot.usuario.perfil === 'Leitor');
+  aplicarTema(S.boot.tema || 'auto');
+  desenharUsuario();
+  go('inicio');
+  atualizarBadgeIA();
+}
+
+function desenharUsuario() {
+  const u = S.boot.usuario || {};
+  $('#sidefoot').innerHTML = `<div class="userchip"><div class="avatar">${esc((u.nome || '?').charAt(0).toUpperCase())}</div>
+    <div style="min-width:0"><b>${esc(u.nome || '')}</b><small>${esc(u.perfil || '')}</small></div></div>
+    <div class="sidebtns"><button data-act="instalar">⤓ Instalar no aparelho</button><button data-act="sairApp">Sair</button></div>
+    <div class="ver">PEQUENO DOM · VERSÃO ${esc(S.boot.version)}</div>`;
+}
+
+GLOBAL_ACTS.sairApp = async () => {
+  if (S.dirty && !(await confirmar('Há alterações não salvas. Sair mesmo assim?', { sim: 'Sair' }))) return;
+  const t = AUTH.token; S.dirty = false;
+  apagarToken();
+  try { await apiLivre('sair', t); } catch (e) { /* o token já foi descartado aqui */ }
+  S.boot = null; S.tok++; ACTS = {};
+  closeModal(); document.body.classList.remove('menu-aberto');
+  $('#content').innerHTML = '';
+  telaAcesso('entrar');
+};
+
+function sessaoExpirada() {
+  if (!AUTH.token) return;
+  apagarToken(); S.dirty = false;
+  telaAcesso('entrar', 'Sua sessão terminou. Entre novamente.');
+}
+
+/* ============================ TELA DE ACESSO ============================ */
+
+async function telaAcesso(modo, aviso) {
+  const el = $('#acesso');
+  el.classList.remove('hide');
+  if (!modo) {
+    el.innerHTML = `<div class="acesso-card"><div class="loading"><span class="spinner"></span></div></div>`;
+    try { const s = await apiLivre('situacaoAcesso'); modo = s.configurado ? 'entrar' : 'instalar'; }
+    catch (e) { el.innerHTML = `<div class="acesso-card"><p class="aviso">${esc(msgErro(e))}</p></div>`; return; }
+  }
+  const marca = `<div class="acesso-marca"><div class="logo">${$('#side .logo').innerHTML}</div><div><strong>Pequeno Dom</strong><small>Um espaço para cultivar a fé</small></div></div>`;
+  let corpo = '';
+  if (modo === 'entrar') corpo = `<h1>Entrar</h1>
+    <form id="fAcesso"><div class="field"><label for="aEmail">E-mail</label><input id="aEmail" type="email" autocomplete="username" required autofocus></div>
+    <div class="field"><label for="aSenha">Senha</label><input id="aSenha" type="password" autocomplete="current-password" required></div>
+    <label class="check"><input type="checkbox" id="aLembrar" checked> Manter conectada neste aparelho</label>
+    <button class="btn block" id="aOk">Entrar</button></form>
+    <button class="link" data-act="acModo" data-m="codigo">Primeiro acesso ou esqueci a senha</button>`;
+  if (modo === 'codigo') corpo = `<h1>Primeiro acesso</h1><p class="muted small">Use o código que a administradora enviou para você (vale por 7 dias) e crie sua senha.</p>
+    <form id="fAcesso"><div class="field"><label for="aEmail">E-mail</label><input id="aEmail" type="email" autocomplete="username" required autofocus></div>
+    <div class="field"><label for="aCodigo">Código</label><input id="aCodigo" required maxlength="8" style="text-transform:uppercase;letter-spacing:3px" autocomplete="one-time-code"></div>
+    <div class="field"><label for="aSenha">Nova senha (mín. 8, com letras e números)</label><input id="aSenha" type="password" autocomplete="new-password" required></div>
+    <div class="field"><label for="aSenha2">Confirme a senha</label><input id="aSenha2" type="password" autocomplete="new-password" required></div>
+    <button class="btn block" id="aOk">Criar senha e entrar</button></form>
+    <button class="link" data-act="acModo" data-m="entrar">Já tenho senha</button>`;
+  if (modo === 'instalar') corpo = `<h1>Configurar o Pequeno Dom</h1><p class="muted small">Crie a conta da administradora. O <b>código de instalação</b> aparece no editor do Apps Script ao executar <b>setupApp</b> (em "Registro de execução").</p>
+    <form id="fAcesso"><div class="field"><label for="aCodigo">Código de instalação</label><input id="aCodigo" required maxlength="8" style="text-transform:uppercase;letter-spacing:3px" autofocus></div>
+    <div class="field"><label for="aNome">Seu nome</label><input id="aNome" required autocomplete="name"></div>
+    <div class="field"><label for="aEmail">E-mail</label><input id="aEmail" type="email" autocomplete="username" required></div>
+    <div class="field"><label for="aSenha">Senha (mín. 8, com letras e números)</label><input id="aSenha" type="password" autocomplete="new-password" required></div>
+    <div class="field"><label for="aSenha2">Confirme a senha</label><input id="aSenha2" type="password" autocomplete="new-password" required></div>
+    <button class="btn block" id="aOk">Criar conta e entrar</button></form>`;
+  el.innerHTML = `<div class="acesso-card">${marca}${aviso ? `<p class="aviso small">${esc(aviso)}</p>` : ''}${corpo}</div>`;
+  const f = $('#fAcesso');
+  f.onsubmit = async ev => {
+    ev.preventDefault();
+    const v = id => ($('#' + id) || {}).value || '';
+    if ((modo === 'codigo' || modo === 'instalar') && v('aSenha') !== v('aSenha2')) return toast('As senhas não conferem.', 'error');
+    let r;
+    try {
+      r = await ocupado($('#aOk'),
+        modo === 'entrar' ? apiLivre('entrar', v('aEmail'), v('aSenha'), $('#aLembrar').checked)
+        : modo === 'codigo' ? apiLivre('primeiroAcesso', v('aEmail'), v('aCodigo').toUpperCase(), v('aSenha'))
+        : apiLivre('configurarAdministradora', v('aCodigo').toUpperCase(), v('aNome'), v('aEmail'), v('aSenha')), 'Entrando...');
+    } catch (e) { return showError(e); }
+    gravarToken(r.token, modo !== 'entrar' || $('#aLembrar').checked);
+    try { S.boot = await api('getBootstrap'); } catch (e) { return showError(e); }
+    entrarNoApp();
+    toast('Bem-vinda, ' + (S.boot.userName || '') + '!');
+  };
+}
+GLOBAL_ACTS.acModo = el => telaAcesso(el.dataset.m);
+
+/* ======================== INSTALAR NO APARELHO ========================= */
+
+// Instalação de verdade (PWA) quando o navegador oferece; senão, mostra o passo a passo.
+let PROMPT_INSTALACAO = null;
+window.addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); PROMPT_INSTALACAO = ev; });
+window.addEventListener('appinstalled', () => { PROMPT_INSTALACAO = null; toast('Pequeno Dom instalado neste aparelho.'); });
+const APP_INSTALADO = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+
+GLOBAL_ACTS.instalar = async () => {
+  document.body.classList.remove('menu-aberto');
+  if (APP_INSTALADO()) return toast('Você já está usando o Pequeno Dom instalado.');
+  if (PROMPT_INSTALACAO) {
+    const p = PROMPT_INSTALACAO; PROMPT_INSTALACAO = null;
+    p.prompt();
+    try { await p.userChoice; } catch (e) { /* a pessoa fechou a janela */ }
+    return;
+  }
+  const ua = navigator.userAgent || '';
+  const ios = /iPhone|iPad|iPod/i.test(ua), android = /Android/i.test(ua);
+  const bloco = (titulo, passos, destaque) => `<div class="ia-bloco" style="${destaque ? 'border-color:var(--gold)' : ''}"><h4>${titulo}${destaque ? ' <span class="chip gold">seu aparelho</span>' : ''}</h4>${passos.map((p, i) => `<p>${i + 1}. ${p}</p>`).join('')}</div>`;
+  openModal(`<h2>Instalar o Pequeno Dom</h2>
+    <p class="muted small">O app ganha um ícone na tela inicial e abre direto, como um aplicativo.</p>
+    ${bloco('Android (Chrome)', ['Abra o Pequeno Dom no Chrome.', 'Toque no menu <b>⋮</b> (canto superior direito).', 'Toque em <b>Adicionar à tela inicial</b> (ou <b>Instalar app</b>).', 'Confirme o nome <b>Pequeno Dom</b> e toque em <b>Adicionar</b>.'], android)}
+    ${bloco('iPhone ou iPad (Safari)', ['Abra o Pequeno Dom no <b>Safari</b>.', 'Toque no botão <b>Compartilhar</b> (quadrado com seta para cima).', 'Role e toque em <b>Adicionar à Tela de Início</b>.', 'Toque em <b>Adicionar</b>.'], ios)}
+    ${bloco('Computador (Chrome ou Edge)', ['Abra o Pequeno Dom no navegador.', 'Chrome: menu <b>⋮ → Transmitir, salvar e compartilhar → Criar atalho</b> e marque <b>Abrir como janela</b>. Edge: menu <b>… → Aplicativos → Instalar este site como um aplicativo</b>.', 'O Pequeno Dom passa a abrir em janela própria, com atalho na área de trabalho.'], !ios && !android)}
+    ${window.PD_API ? '' : '<p class="notice">Se aparecer um aviso do Google no topo ("Este aplicativo foi criado por um usuário do Google Apps Script"), é normal: é como o Google identifica apps feitos no Apps Script.</p>'}
+    <div class="actions"><button class="btn" data-act="fecharModal">Entendi</button></div>`, { tamanho: 'wide' });
+};
+</script>

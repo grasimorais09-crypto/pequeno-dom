@@ -1,0 +1,211 @@
+const { chromium } = require('playwright');
+const fs = require('fs'); fs.mkdirSync(require('path').join(__dirname,'out'),{recursive:true});
+const { makeWorld } = require('./gas_mock');
+const D = require('path').join(__dirname,'../apps-script/')+'/';
+const capHtml = (code,cap,n)=>'<div class="p">'+Array.from({length:n},(_,i)=>`<span class="verse v${i+1}" data-usfm="${code}.${cap}.${i+1}"><span class="label">${i+1}</span><span class="content">Texto de exemplo ${code} ${cap}:${i+1}, ${i%2?'a fé vence o medo':'o amor de Deus permanece'}.</span></span>`).join('')+'</div>';
+function vecFor(text){ const v=new Array(768).fill(0); String(text).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').split(/\W+/).forEach(w=>{ if(w.length<3) return; let h=0; for(const ch of w) h=(h*31+ch.charCodeAt(0))%768; v[h]+=1; }); return v; }
+function gem(p){
+  if (p.includes('sugira classificação')) return {categoria:'Oração',tags:['medo','confiança'],referencias:[{ref:'Filipenses 4:6-7',motivo:'ansiedade e oração'},{ref:'Livro Falso 9:9',motivo:'x'}],observacao:'Texto de oração em meio ao medo.'};
+  if (p.includes('Sugira conexões')) return {conexoes:[{codigo:'C1',motivo:'mesmo tema de medo'}],referencias:[{ref:'Salmos 56:3',motivo:'confiança no medo'}]};
+  if (p.includes('Explique a passagem')) return {contexto:'Jesus conversa com Nicodemos, um fariseu, à noite.',explicacao:'O versículo resume o amor de Deus pelo mundo.',interpretacoes:[{perspectiva:'Leitura tradicional',resumo:'Ênfase na graça.'}],relacionadas:[{ref:'Romanos 5:8',motivo:'amor de Deus'}],reflexao:'Como você tem recebido esse amor?',perguntas:['O que significa crer?']};
+  if (p.includes('Revise o texto')) { const t=p.split('TEXTO:\n')[1].split('\n\nFormato')[0]; return {textoRevisado:t.replace('mais eu','mas eu').replace('fe','fé'),alteracoes:['"mais" → "mas"','acento em "fé"']}; }
+  if (p.includes('roteiro de testemunho')) return {roteiro:'## Abertura (1 min)\nBoa noite! Quero contar como Deus me sustentou.\n\n## O medo (2 min)\nEm 2019 recebi uma notícia difícil... [completar: detalhes]\n\n## A virada (2 min)\nFoi quando entendi que não estava só.',secoes:[{titulo:'Abertura',minutos:1}],referencias:['Salmos 23:4']};
+  if (p.includes('Traduza fielmente')) return {traducao:'O Senhor é fiel para guardar o seu povo em toda provação, e as suas promessas nunca falham aos que nele confiam.'};
+  return {resposta:'ok',fontes:[],referencias:[]};
+}
+function router(url,o){
+  if (url.includes('api.youversion.com')) {
+    if (url.includes('/bibles?language_ranges')) return [200,{data:[{id:129,title:'Nova Versão Internacional',abbreviation:'NVI'},{id:1608,title:'Almeida Revista e Atualizada',abbreviation:'ARA'}]}];
+    let m = url.match(/\/bibles\/(\d+)\/passages\/([1-3A-Z]{3})\.(\d+)/); if (m) return [200,{content:capHtml(m[2],m[3],24)}];
+    m = url.match(/\/bibles\/(\d+)$/); if (m) return [200,{id:129,title:'Nova Versão Internacional',abbreviation:'NVI',copyright_short:'NVI® Copyright © 1993, 2000, 2011 by Biblica, Inc.®'}];
+  }
+  if (url.includes('generativelanguage')) {
+    if (url.includes('batchEmbedContents')) { const p=JSON.parse(o.payload); return [200,{embeddings:p.requests.map(r=>({values:vecFor(r.content.parts[0].text)}))}]; }
+    if (url.includes('generateContent')) { const p=JSON.parse(o.payload); return [200,{candidates:[{content:{parts:[{text:JSON.stringify(gem(p.contents[0].parts[0].text))}]}}]}]; }
+    if (url.includes('/models')) return [200,{models:[]}];
+  }
+  if (url.includes('sacred-texts.com')) { const m=url.match(/\/(wesley|tod)\/([a-z0-9]{3})(\d{3})\.htm/); const ab=m[2], cap=Number(m[3]); let h='<h3>Chapter</h3>'; for(let v=1;v<=30;v++) h+=`<p>Book ${cap}:${v}</p><p>${ab} ${cap}:${v}</p><p>${m[1]==='tod'?'Spurgeon':'Wesley'} on verse ${v}: the Lord is faithful to keep his people in every trial, and his promises never fail those who trust him.</p>`; return [200,h+'<p>Next: x</p>']; }
+  if (url.includes('docs.google.com/document')) return [200,'DOCX'];
+  return null;
+}
+const W = makeWorld({ fetch: router });
+W.load(['Code.gs','Db.gs','Biblia.gs','IA.gs','Compartilhar.gs','Backup.gs','Comentarios.gs','Seguranca.gs'].map(f=>D+f));
+W.ctx.setupApp();
+function temDate(x){ if (x instanceof Date) return true; if (x && typeof x==='object') return Object.values(x).some(temDate); return false; }
+let html = fs.readFileSync(D+'Index.html','utf8').replace(/<\?!= include\('(\w+)'\); \?>/g,(_,n)=>fs.readFileSync(D+n+'.html','utf8'));
+const mock = `<script>
+function runner(ok,fail){ return new Proxy({}, {get(_,p){ if(p==='withSuccessHandler') return f=>runner(f,fail); if(p==='withFailureHandler') return f=>runner(ok,f);
+  return (...a)=>{ window.__gas(p, JSON.stringify(a)).then(r=>{ const o=JSON.parse(r); setTimeout(()=>{ if(o.err) fail&&fail(new Error(o.err)); else ok&&ok(o.res); },20); }); }; }}); }
+window.google={script:{get run(){return runner(null,null)}}};
+</script>`;
+html = html.replace('<head>','<head>'+mock);
+fs.writeFileSync(require('path').join(__dirname,'out','app.html'), html);
+const calls = [];
+(async()=>{
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ viewport:{width:1360,height:900} });
+  const pg = await ctx.newPage();
+  const errs = [];
+  pg.on('pageerror', e=>errs.push('PAGEERROR '+e.message));
+  pg.on('console', m=>{ if(m.type()==='error' && !/fonts|ERR_|net::/.test(m.text())) errs.push('CONSOLE '+m.text()); });
+  await pg.exposeFunction('__gas', (fn, args)=>{
+    calls.push(fn);
+    try { if (typeof W.ctx[fn] !== 'function' || fn.endsWith('_')) throw new Error('Função inexistente/privada: '+fn);
+      const res = W.ctx[fn](...JSON.parse(args));
+      if (temDate(res)) return JSON.stringify({err:'RETORNO COM DATE em '+fn});
+      return JSON.stringify({res: res===undefined?null:res}); }
+    catch(e){ return JSON.stringify({err:e.message}); }
+  });
+  await pg.route('**/*', r => r.request().url().startsWith('file:') || r.request().url().startsWith('data:') ? r.continue() : r.abort());
+  await pg.goto('file://'+require('path').join(__dirname,'out','app.html'));
+  const wait = ms=>pg.waitForTimeout(ms);
+  const shot = async n=>{ await wait(250); await pg.screenshot({path:require('path').join(__dirname,'out',`s_${n}.png`)}); };
+  const click = async sel=>{ await pg.click(sel); await wait(250); };
+  const txt = async sel=>(await pg.textContent(sel))||'';
+  const step = m=>console.log('• '+m);
+  await wait(800); await shot('00a_instalacao');
+  await pg.fill('#aCodigo', W.props.CODIGO_INSTALACAO.toLowerCase()); await pg.fill('#aNome','Grasiele Souza'); await pg.fill('#aEmail','grasiele@exemplo.com');
+  await pg.fill('#aSenha','senhaForte123'); await pg.fill('#aSenha2','senhaForte123'); await click('#aOk'); await wait(900);
+  await shot('01_inicio_vazio');
+  step('início: '+(await txt('#pageTitle')));
+
+  // Configurar Bíblia
+  await click('[data-page="config"]'); await click('[data-act="cfgSec"][data-s="biblia"]');
+  await pg.fill('#yvKey','yvp_abcdefghijklmnopqrstuvwxyz123456'); await click('[data-act="yvSalvar"]'); await wait(400);
+  await click('[data-act="yvEscolher"]'); await wait(500);
+  step('bíblia config: '+(await txt('#cfgCorpo .chip')));
+  // IA
+  await click('[data-act="cfgSec"][data-s="ia"]');
+  await pg.check('#iaAviso'); await wait(200);
+  await pg.fill('#gKey','AIzaSyA1234567890abcdefghijklmnopqrstu'); await click('[data-act="gSalvar"]'); await wait(500);
+  await click('[data-act="gAtivar"]'); await wait(500);
+  step('ia: '+(await txt('#cfgCorpo .panel:nth-child(2) .chip'))); await shot('02_config_ia');
+  await click('[data-act="cfgSec"][data-s="perfil"]'); await pg.fill('#cNome','Grasiele'); await click('[data-act="cSalvarPerfil"]'); await wait(300);
+
+  // Diário
+  await click('[data-page="diario"]'); await shot('03_diario_vazio');
+  await click('[data-act="novoReg"]');
+  await pg.fill('[name="Título"]','Noite de medo'); await pg.fill('[name="Conteúdo"]','Hoje senti muito medo do futuro, mais eu orei e encontrei paz na presença de Deus.');
+  await click('[data-act="iaReg"][data-t="classificar"]'); await wait(500); await shot('04_ia_classificar');
+  await click('[data-act="iaOk"]'); await wait(400);
+  step('após aprovar IA → categoria='+await pg.inputValue('[name="Categoria"]')+' tags='+await pg.inputValue('[name="Tags"]')+' refs='+await pg.inputValue('[name="Referências"]'));
+  await click('[data-act="salvarReg"]'); await wait(600);
+  step('salvo → título página: '+await txt('#pageTitle'));
+  await click('[data-act="iaReg"][data-t="revisarTexto"]'); await wait(500); await shot('05_ia_revisar');
+  await click('[data-act="iaOk"]'); await wait(300); await click('[data-act="salvarReg"]'); await wait(500);
+  await click('[data-act="verReg"]'); await wait(400); await click('[data-act="vver"]'); await wait(400); await shot('06_versoes'); await click('[data-act="fecharModal"]');
+  // segunda anotação + conexões IA
+  await click('[data-act="voltarLista"]'); await click('[data-act="novoReg"]');
+  await pg.fill('[name="Conteúdo"]','Gratidão: Deus me deu coragem diante do medo no trabalho.'); await pg.selectOption('[name="Categoria"]','Gratidão');
+  await click('[data-act="salvarReg"]'); await wait(600);
+  await pg.evaluate(()=>api('atualizarIndiceSemantico'));
+  await wait(300);
+  await pg.click('#vincPanel [data-act$="ia"]'); await wait(600); await shot('07_ia_conexoes');
+  await click('[data-act="iaOk"]'); await wait(800);
+  step('vínculos no painel: '+await pg.locator('#vincPanel .vinc').count());
+  await shot('08_diario_editor');
+  await click('[data-act="voltarLista"]'); await wait(300); await shot('09_diario_lista');
+
+  // Bíblia
+  await click('[data-page="biblia"]'); await wait(500);
+  await pg.selectOption('#bLivro','JHN'); await wait(600); await pg.selectOption('#bCap','3'); await wait(700);
+  await click('.verso[data-v="16"]'); await click('.verso[data-v="17"]'); await shot('10_biblia_sel');
+  await click('[data-act="vFav"]'); await wait(500);
+  await click('.verso[data-v="16"]'); await click('.verso[data-v="17"]');
+  await click('[data-act="vCor"][data-c="amarelo"]'); await wait(500);
+  await click('.verso[data-v="5"]'); await click('[data-act="vNota"]'); await pg.fill('#nTxt','Nascer de novo: recomeço com Deus.'); await click('[data-act="nOk"]'); await wait(500);
+  await click('.verso[data-v="16"]'); await click('[data-act="vCol"]'); await wait(300); await pg.fill('#cNova','Amor de Deus'); await click('[data-act="cCriar"]'); await wait(400);
+  await click('.verso[data-v="16"]'); await click('[data-act="vIA"]'); await wait(800); await shot('11_ia_explicar'); await click('[data-act="fecharModal"]');
+  await click('.verso[data-v="17"]'); await click('[data-act="vMestres"]'); await wait(800); await shot('11b_mestres_biblia'); await click('[data-act="mxNova"]'); await wait(500); await pg.fill('#qForm [name="Autor"]','Billy Graham'); await pg.fill('#qForm [name="Texto"]','Citação de teste cadastrada.'); await pg.fill('#qForm [name="Fonte"]','Livro de teste, p. 10'); await click('#qOk'); await wait(500);
+  await click('[data-act="bLido"]'); await wait(400);
+  await click('[data-act="vLimpar"]').catch(()=>{});
+  await shot('12_biblia_marcada');
+  step('versos marcados: '+await pg.locator('.verso.hl-amarelo').count()+' destacados, ★='+(await txt('#bTexto')).split('★').length);
+  await click('[data-act="bAba"][data-a="colecoes"]'); await wait(400); await click('[data-act="colAbrir"]'); await wait(600); await shot('13_colecao');
+  await click('[data-act="bAba"][data-a="progresso"]'); await wait(500); await shot('14_progresso');
+
+  // Escritos
+  await click('[data-page="escritos"]'); await click('[data-act="novoProj"]');
+  await pg.fill('#pjForm [name="Título"]','Entre o Medo e a Fé'); await pg.fill('#pjForm [name="Descrição"]','Experiências de fé, enfrentamento do medo e transformação.'); await click('#pjSalvar'); await wait(600);
+  await click('[data-act="novoCap"]'); await wait(300);
+  await pg.fill('#capForm [name="Título"]','Quando o medo bateu à porta'); await pg.fill('#capForm textarea','Era uma noite fria quando tudo mudou, mais eu ainda tinha fe.');
+  await click('[data-act="salvarCap"]'); await wait(600);
+  await click('[data-act="iaRev"]'); await wait(500); await shot('15_revisao_capitulo'); await click('[data-act="iaOk"]'); await wait(300); await click('[data-act="salvarCap"]'); await wait(500);
+  step('capítulo: '+await txt('#capInfo'));
+  await shot('16_capitulo');
+  await click('[data-act="voltarProj"]'); await wait(500); await shot('17_projeto');
+
+  // Testemunhos
+  await click('[data-page="testemunhos"]'); await click('[data-act="novoTest"]');
+  await pg.fill('#tForm [name="Título"]','Como Deus me sustentou'); await click('[data-act="addExp"]');
+  await pg.fill('[data-e="0"][data-k="data"]','2019-03-01'); await pg.fill('[data-e="0"][data-k="titulo"]','A notícia difícil'); await pg.fill('[data-e="0"][data-k="descricao"]','Recebi um diagnóstico.');
+  await click('[data-act="durTab"][data-d="5"]'); await click('[data-act="iaEsboco"]'); await wait(600); await click('[data-act="iaOk"]'); await wait(300);
+  await click('[data-act="salvarT"]'); await wait(700); await shot('18_testemunho');
+  step('roteiro 5min: '+(await pg.inputValue('#rotTxt')).slice(0,30));
+
+  // Estudo
+  await click('[data-page="estudos"]'); await click('[data-act="novoReg"]'); await pg.fill('[name="Título"]','Coragem em Josué'); await pg.fill('[name="Referências"]','Js 1:9; xyz'); await pg.press('[name="Referências"]','Tab'); await wait(400);
+  await shot('19_estudo_refs');
+  await click('[data-act="salvarReg"]'); await wait(500);
+
+  // Busca
+  await pg.fill('#buscaGlobalInput','medo'); await pg.press('#buscaGlobalInput','Enter'); await wait(800); await shot('20_busca');
+  step('busca: '+await pg.locator('#bRes .linha').count()+' linhas');
+  await click('[data-act="bModo"][data-m="significado"]'); await wait(800); await shot('21_busca_sig');
+
+  // Compartilhar
+  await click('[data-page="config"]'); await click('[data-act="cfgSec"][data-s="compartilhar"]'); await pg.fill('#cUrl','https://script.google.com/macros/s/PUB/exec'); await click('[data-act="cUrlSalvar"]'); await wait(400);
+  await click('[data-page="diario"]'); await click('.item'); await wait(600); await click('[data-act="compReg"]'); await click('[data-act="shCriar"]'); await wait(600);
+  step('link: '+(await pg.inputValue('#shLink')).slice(0,60)); await shot('22_compartilhar'); await click('[data-act="fecharModal"]');
+  // Backup
+  await click('[data-page="config"]'); await click('[data-act="cfgSec"][data-s="backup"]'); await click('[data-act="bkTestar"]'); await wait(800); await shot('23_backup');
+  step('teste backup: '+(await txt('#bkRes h4')));
+  // Assistente
+  await click('[data-page="assistente"]'); await click('[data-act="iaAba"][data-a="historico"]'); await wait(500); await shot('24_assistente');
+  // Início
+  await click('[data-page="inicio"]'); await wait(800); await shot('25_inicio');
+  // Agenda
+  await click('[data-page="agenda"]'); await wait(500); await click('[data-act="agNovo"]'); await pg.fill('#evForm [name="title"]','Culto de domingo'); await click('#evSalvar'); await wait(500);
+  await click('[data-act="agVista"][data-v="semana"]'); await wait(500); await shot('26_agenda_semana');
+  // Escuro
+  await click('[data-page="inicio"]'); await wait(600); await click('#temaBtn'); await wait(300); await shot('27_inicio_escuro');
+  await click('[data-page="biblia"]'); await wait(800); await shot('28_biblia_escuro');
+  await click('[data-page="diario"]'); await click('.item'); await wait(700); await shot('29_editor_escuro');
+  // Celular
+  await pg.setViewportSize({width:390,height:844});
+  await click('[data-page="inicio"]').catch(()=>{}); await pg.evaluate(()=>go('inicio')); await wait(800); await shot('30_mobile_inicio');
+  await click('.menu-btn'); await wait(300); await shot('31_mobile_menu'); await pg.mouse.click(370,400); await wait(200);
+  await pg.evaluate(()=>go('biblia',{ref:'JHN.3.16'})); await wait(900); await shot('32_mobile_biblia');
+  await pg.evaluate(()=>go('escritos')); await wait(500); await click('.item'); await wait(600); await click('[data-act="abrirCap"]'); await wait(600); await shot('33_mobile_capitulo');
+  await click('#temaBtn'); await pg.evaluate(()=>go('agenda')); await wait(600); await shot('34_mobile_agenda');
+  // Saída com alterações não salvas
+  await pg.evaluate(()=>go('diario',{novo:1})); await wait(400); await pg.fill('[name="Conteúdo"]','rascunho'); await pg.evaluate(()=>{ go('inicio'); }); await wait(300);
+  step('aviso de não salvo aberto: '+await pg.isVisible('#confirmModal.open'));
+  await click('#cNo');
+  // usuários: criar membro, sair, primeiro acesso
+  await pg.setViewportSize({width:1360,height:900});
+  await pg.evaluate(()=>{ S.dirty=false; go('config',{secao:'usuarios'}); }); await wait(600);
+  await click('[data-act="uNovo"]'); await pg.fill('#uForm [name="Nome"]','Ana Paula'); await pg.fill('#uForm [name="Email"]','ana@igreja.com'); await click('#uOk'); await wait(600);
+  const cod = (await txt('.codigo')).trim(); await shot('35_codigo_usuario'); step('código gerado: '+cod.length+' caracteres');
+  await click('[data-act="mailCod"]'); await wait(400); step('e-mails enviados: '+W.mails.length);
+  await click('[data-act="fecharModal"]'); await wait(600); await shot('36_usuarios');
+  await click('[data-act="sairApp"]'); await wait(1200); await shot('37_login');
+  await click('[data-act="acModo"]'); await wait(300);
+  await pg.fill('#aEmail','ana@igreja.com'); await pg.fill('#aCodigo',cod); await pg.fill('#aSenha','anaSenha123'); await pg.fill('#aSenha2','anaSenha123'); await click('#aOk'); await wait(1000);
+  step('membro entrou: '+(await txt('#pageTitle'))+' | rodapé: '+(await txt('.userchip')).replace(/\s+/g,' '));
+  await pg.evaluate(()=>go('config')); await wait(600); step('abas de config do membro: '+await pg.locator('#content .tabs button').count());
+  await pg.setViewportSize({width:390,height:844});
+  for (const [pgn,par] of [['inicio',{}],['agenda',{}],['diario',{}],['diario',{novo:1}],['estudos',{}],['biblioteca',{novo:1}],['testemunhos',{novo:1}],['escritos',{}],['assistente',{}],['busca',{q:'medo'}],['config',{}],['biblia',{aba:'progresso'}]]) {
+    await pg.evaluate(([a,b])=>{ S.dirty=false; go(a,b); },[pgn,par]); await wait(700);
+    const larg = await pg.evaluate(()=>document.documentElement.scrollWidth);
+    if (larg>392) step('ESTOURO no celular: '+pgn+' '+JSON.stringify(par)+' largura='+larg);
+    await shot('m_'+pgn+(par.novo?'_novo':'')+(par.aba?'_'+par.aba:''));
+  }
+  await click('.menu-btn'); await wait(300); await click('[data-act="instalar"]'); await wait(300); await shot('38_instalar_mobile');
+  await click('[data-act="fecharModal"]'); await click('.menu-btn'); await wait(300); await click('[data-act="sairApp"]'); await wait(1000); await shot('39_login_mobile'); step('após sair: '+(await pg.isVisible('#aEmail')));
+
+  const naoChamadas = Object.keys(W.ctx).length;
+  console.log('\nchamadas ao servidor:', calls.length, '| funções distintas:', new Set(calls).size);
+  console.log('ERROS:', errs.length ? errs : 'nenhum');
+  await b.close();
+})().catch(e=>{ console.error('FALHA', e); process.exit(1); });
