@@ -524,7 +524,15 @@ PAGES.inicio = async (p, tok) => {
 /** Comentário clássico (Wesley/Spurgeon) + citações cadastradas sobre o trecho. */
 async function carregarMestres(el, ref, tok) {
   let r;
-  try { r = await api('palavraDosMestres', ref); } catch (e) { if (el.isConnected) el.innerHTML = ''; return; }
+  try { r = await api('palavraDosMestres', ref); }
+  catch (e) {
+    if ((tok && !vivo(tok)) || !el.isConnected) return;
+    el.innerHTML = `<div class="eyebrow" style="margin-bottom:8px">Palavra dos mestres</div>
+      <p class="muted small" style="margin:0 0 8px">Não foi possível buscar o comentário agora. <span style="opacity:.8">(${esc(e && e.message ? e.message : String(e))})</span></p>
+      <div class="btnrow"><button class="btn sm sec" data-act="mxTentar" data-ref="${esc(ref)}">↻ Tentar de novo</button>
+      <button class="btn sm sec" data-act="mxNova" data-ref="${esc(ref)}">＋ Citação sobre este trecho</button></div>`;
+    return;
+  }
   if ((tok && !vivo(tok)) || !el.isConnected) return;
   el.innerHTML = htmlMestres(r, ref);
 }
@@ -552,6 +560,7 @@ function htmlMestres(r, ref) {
 }
 GLOBAL_ACTS.mxMais = el => { const b = document.getElementById(el.dataset.alvo); if (b) b.textContent = '“' + el.dataset.texto + '”'; };
 GLOBAL_ACTS.mxNova = el => editarCitacao(null, el.dataset.ref);
+GLOBAL_ACTS.mxTentar = el => { const box = el.closest('.mestres'); if (!box) return; box.innerHTML = '<div class="loading" style="padding:12px 0;text-align:left"><span class="spinner"></span> Buscando a palavra dos mestres...</div>'; carregarMestres(box, el.dataset.ref); };
 GLOBAL_ACTS.mxEditar = el => editarCitacao(el.dataset.id);
 
 async function editarCitacao(id, ref) {

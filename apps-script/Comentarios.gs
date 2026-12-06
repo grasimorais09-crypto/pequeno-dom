@@ -160,6 +160,9 @@ function citacoesDoTrecho(ref) {
 function palavraDosMestres(ref) {
   exigirSessao_();
   let comentario = null, erro = '';
-  try { comentario = comentarioClassico(ref); } catch (e) { erro = e.message; }
-  return { comentario: comentario, citacoes: citacoesDoTrecho(ref), erro: erro, iaAtiva: iaStatus().ativa };
+  let citacoes = [], iaAtiva = false;
+  try { comentario = comentarioClassico(ref); } catch (e) { erro = 'Comentário: ' + e.message; }
+  try { citacoes = citacoesDoTrecho(ref); } catch (e) { erro = (erro ? erro + ' · ' : '') + 'Citações: ' + e.message; }
+  try { iaAtiva = iaStatus().ativa; } catch (e) { iaAtiva = false; }
+  return { comentario: comentario, citacoes: citacoes, erro: erro, iaAtiva: iaAtiva };
 }
