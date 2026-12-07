@@ -107,7 +107,7 @@ let info = G.bibliaInfo(); assert.equal(info.fonte,'youversion'); assert(info.ve
 let cap = G.lerCapitulo('JHN',3); assert.equal(cap.versos.length,20); assert.equal(cap.versos[0].v,1); assert.equal(cap.versos[2].t,'Texto NVI JHN 3:3 sobre amor de Deus.');
 const n1 = W.fetchLog.length; G.lerCapitulo('JHN',3); assert.equal(W.fetchLog.length,n1,'usa cache');
 let ps = G.obterPassagem('Jo 3:2-4; Sl 23:1'); assert.equal(ps.passagens[0].versos.length,3); assert.equal(ps.passagens[1].versos.length,1);
-assert(G.versiculoDoDia().texto.length>5);
+{ const vd=G.versiculoDoDia(); assert(vd.label && typeof vd.texto==='string'); } // o versículo muda a cada dia; o mock só tem 20 versículos por capítulo
 // outros formatos de HTML
 assert.equal(G.parseVersosHtml_('<p><span class="yv-v" v="1"></span><span class="yv-vlbl">1</span>No princípio <span class="yv-v" v="2"></span><span class="yv-vlbl">2</span>Era a terra</p>','GEN',1)[1].t,'Era a terra');
 assert.equal(G.parseVersosHtml_('<p><sup>1</sup> Um <sup>2</sup> Dois <sup>3</sup> Três</p>','X',1).length,3);
@@ -208,7 +208,7 @@ G.ativarBackupAutomatico(true); assert(G.backupInfo().automatico); G.ativarBacku
 ok('backup: criar, testar, inspecionar, restaurar aba, desfazer restauração, automático');
 
 // 12. painel e bootstrap
-const p = G.getPainel(); assert(p.diario.length>0); assert(p.versiculo.texto); assert(p.leitura.lidos===2);
+const p = G.getPainel(); assert(p.diario.length>0); assert(p.versiculo.label); assert(p.leitura.lidos===2);
 const bs = G.getBootstrap(); assert.equal(bs.livros.length,66); assert(bs.ia.ativa);
 const cf = G.getConfiguracoes(); assert(cf._backup.ultimo);
 ok('painel inicial, bootstrap e configurações');

@@ -63,8 +63,8 @@ document.addEventListener('click', ev => {
 /* ---------------------------- navegação --------------------------- */
 const PAGES = {};
 const TITULOS = { inicio: '', agenda: 'Minha agenda', biblia: 'Bíblia', diario: 'Meu Diário', estudos: 'Estudos Bíblicos',
-  biblioteca: 'Biblioteca', escritos: 'Meus Escritos', testemunhos: 'Testemunhos', assistente: 'Assistente IA', busca: 'Buscar', config: 'Configurações' };
-const EYEBROWS = { inicio: 'Seu espaço de fé', biblia: 'Palavra', estudos: 'Palavra', diario: 'Minha caminhada', testemunhos: 'Minha caminhada',
+  biblioteca: 'Biblioteca', profetas: 'Os Profetas', escritos: 'Meus Escritos', testemunhos: 'Testemunhos', assistente: 'Assistente IA', busca: 'Buscar', config: 'Configurações' };
+const EYEBROWS = { inicio: 'Seu espaço de fé', biblia: 'Palavra', estudos: 'Palavra', profetas: 'Palavra', diario: 'Minha caminhada', testemunhos: 'Minha caminhada',
   escritos: 'Minha caminhada', biblioteca: 'Minha caminhada', agenda: 'Organização', assistente: 'Ferramentas', busca: 'Ferramentas', config: 'Ferramentas' };
 
 async function go(page, params) {
@@ -209,6 +209,22 @@ async function mostrarPassagem(refs) {
   } catch (e) { closeModal(); showError(e); }
 }
 GLOBAL_ACTS.abrirNaBiblia = el => go('biblia', { ref: el.dataset.ref });
+/** Mostra o texto da passagem logo abaixo, sem fechar a janela em que a pessoa está (ex.: estudo da IA). */
+GLOBAL_ACTS.verRefInline = async el => {
+  const casa = el.closest('.ia-bloco, .panel, .modal') || el.parentNode;
+  const id = 'pi-' + el.dataset.ref.replace(/[^A-Za-z0-9]/g, '_');
+  const ja = casa.querySelector('#' + id);
+  if (ja) { ja.remove(); return; }
+  const div = document.createElement('div');
+  div.id = id; div.className = 'passagem';
+  div.innerHTML = '<span class="spinner"></span>';
+  (el.closest('.refs-linha') || el).insertAdjacentElement('afterend', div);
+  try {
+    const p = await api('obterPassagem', el.dataset.ref);
+    const x = p.passagens[0];
+    div.innerHTML = x ? `<b>${esc(x.label)}</b> ${x.erro ? `<span class="muted">${esc(x.erro)}</span>` : x.versos.map(v => `<sup>${v.v}</sup> ${esc(v.t)}`).join(' ')} <span class="muted small">(${esc(p.versao || '')})</span>` : '';
+  } catch (e) { div.innerHTML = `<span class="muted small">${esc(e.message || e)}</span>`; }
+};
 
 /** Campo de referências com validação e prévia. */
 function campoRefs(nome, valor) {
@@ -345,7 +361,7 @@ function dialogoExportar(fn, args) {
 
 const IA_ROTULOS = { classificar: 'Sugerir categoria, etiquetas e referências', conexoes: 'Sugerir conexões', explicar: 'Explicar passagem',
   comparar: 'Comparar passagens', organizarEstudo: 'Organizar estudo', revisarTexto: 'Revisar texto', estruturarLivro: 'Estruturar livro',
-  esbocoTestemunho: 'Esboço de testemunho', planoLeitura: 'Plano de leitura', perguntar: 'Pergunta sobre seus registros' };
+  esbocoTestemunho: 'Esboço de testemunho', planoLeitura: 'Plano de leitura', perguntar: 'Pergunta sobre seus registros', estudoTema: 'Estudo completo', pesquisar: 'Pesquisa com IA' };
 
 function iaPronta() {
   if (S.boot.ia.ativa) return true;
@@ -391,14 +407,42 @@ async function iaAcao(tipo, entrada, opts) {
 }
 const IA_APROVAR = { classificar: 'Aplicar selecionados', conexoes: 'Criar conexões selecionadas', revisarTexto: 'Usar texto revisado',
   organizarEstudo: 'Inserir no estudo', esbocoTestemunho: 'Usar este roteiro', explicar: 'Salvar como estudo', comparar: 'Salvar como estudo',
-  planoLeitura: 'Salvar plano como estudo', estruturarLivro: 'Guardar nas notas do projeto', perguntar: 'Marcar como útil' };
+  planoLeitura: 'Salvar plano como estudo', estruturarLivro: 'Guardar nas notas do projeto', perguntar: 'Marcar como útil', estudoTema: 'Salvar em Estudos', pesquisar: 'Salvar em Estudos' };
 
 const ck = (dado, rotulo, marcado) => `<label class="check"><input type="checkbox" data-sel='${esc(JSON.stringify(dado))}' ${marcado === false ? '' : 'checked'}><span>${rotulo}</span></label>`;
 const blocoIA = (titulo, corpo, tag) => `<div class="ia-bloco"><h4>${esc(titulo)} ${tag || ''}</h4>${corpo}</div>`;
 const par = t => `<p>${esc(t)}</p>`;
+/** Texto da IA com parágrafos, subtítulos "## " e negrito "**...**". */
+function textoParagrafos(t) {
+  return String(t || '').split(/\n{1,}/).map(l => l.trim()).filter(Boolean).map(l => {
+    const h = l.match(/^#{1,4}\s*(.+)$/);
+    const fmt = x => esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+    if (h) return `<h5 class="ia-sub">${fmt(h[1])}</h5>`;
+    if (/^[-*•]\s+/.test(l)) return `<p class="ia-item">• ${fmt(l.replace(/^[-*•]\s+/, ''))}</p>`;
+    return `<p>${fmt(l)}</p>`;
+  }).join('');
+}
 const refsLista = refs => (refs || []).map(r => `<button class="chip gold click" data-act="verRef" data-ref="${esc(r.id)}">${esc(r.label)}</button>${r.motivo ? ` <span class="muted small">${esc(r.motivo)}</span>` : ''}`).join('<br>');
 
+/** Só passagens com versículos mostram o texto (capítulos inteiros ficam como botão). */
+const refsComTexto = refs => (refs || []).filter(r => String(r.id).split('.').length >= 3).slice(0, 4).map(r => r.id).join(';');
 const IA_RENDER = {
+  estudoTema: r => `<h3 class="serif" style="font-size:24px;margin:4px 0 6px">${esc(r.titulo)}</h3>${r.resumo ? `<p class="muted">${esc(r.resumo)}</p>` : ''}` +
+    (r.contexto ? blocoIA('Contexto', textoParagrafos(r.contexto), '<span class="tag-ia">Informação</span>') : '') +
+    r.secoes.map((sc, i) => blocoIA(`${i + 1}. ${sc.titulo}`, textoParagrafos(sc.explicacao) +
+      (sc.pontos.length ? `<ul class="lista-estudo">${sc.pontos.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '') +
+      (sc.referencias.length ? `<div class="refs-linha">${sc.referencias.map(x => `<button class="chip gold click" data-act="verRefInline" data-ref="${esc(x.id)}">${esc(x.label)}</button>`).join(' ')}</div>` : '') +
+      (refsComTexto(sc.referencias) ? `<div data-texto-biblico="${esc(refsComTexto(sc.referencias))}"></div>` : ''))).join('') +
+    (r.palavrasChave.length ? blocoIA('Palavras-chave', r.palavrasChave.map(p => `<p><b>${esc(p.termo)}</b>${p.original ? ` <i class="muted">(${esc(p.original)})</i>` : ''}: ${esc(p.sentido)}</p>`).join(''), '<span class="tag-ia">Informação</span>') : '') +
+    (r.aplicacao.length ? blocoIA('Para a vida', r.aplicacao.map(x => `<p>• ${esc(x)}</p>`).join(''), '<span class="tag-ia">Reflexão sugerida</span>') : '') +
+    (r.perguntas.length ? blocoIA('Perguntas para reflexão', r.perguntas.map((x, i) => `<p>${i + 1}. ${esc(x)}</p>`).join(''), '') : '') +
+    (r.leituraSugerida.length ? blocoIA('Leitura sugerida', r.leituraSugerida.map(x => `<button class="chip gold click" data-act="verRefInline" data-ref="${esc(x.id)}">${esc(x.label)}</button>`).join(' '), '') : '') +
+    (r.observacoes ? `<p class="muted small">${esc(r.observacoes)}</p>` : ''),
+  pesquisar: r => (r.aviso ? `<p class="aviso small">${esc(r.aviso)}</p>` : '') +
+    blocoIA('Resposta', textoParagrafos(r.resposta), `<span class="tag-ia">${r.usouWeb ? 'Pesquisa na internet' : 'Conhecimento da IA'}</span>`) +
+    (r.referencias.length ? blocoIA('Passagens citadas', r.referencias.map(x => `<button class="chip gold click" data-act="verRefInline" data-ref="${esc(x.id)}">${esc(x.label)}</button>`).join(' ') +
+      (refsComTexto(r.referencias) ? `<div data-texto-biblico="${esc(refsComTexto(r.referencias))}"></div>` : ''), '') : '') +
+    (r.fontes.length ? blocoIA('Fontes consultadas', r.fontes.map(f => `<p class="small"><a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.titulo)}</a></p>`).join(''), '<span class="tag-ia">Confira as fontes</span>') : ''),
   classificar: r => blocoIA('Marque o que deseja aplicar',
     (r.categoria ? ck({ k: 'Categoria', v: r.categoria }, `Categoria: <b>${esc(r.categoria)}</b>`) : '') +
     r.tags.map(t => ck({ k: 'Tags', v: t }, `Etiqueta: <span class="chip">#${esc(t)}</span>`)).join('') +
@@ -535,19 +579,17 @@ async function carregarMestres(el, ref, tok) {
   }
   if ((tok && !vivo(tok)) || !el.isConnected) return;
   el.innerHTML = htmlMestres(r, ref);
+  mxTraduzir(el);
 }
 function htmlMestres(r, ref) {
   const c = r.comentario;
   const id = 'mx' + Math.random().toString(36).slice(2, 7);
   let html = `<div class="eyebrow" style="margin-bottom:8px">Palavra dos mestres</div>`;
   if (c) {
-    const texto = c.traducao || c.original;
-    const curto = texto.length > 420 ? texto.slice(0, 400).replace(/\s+\S*$/, '') + '…' : texto;
-    html += `<blockquote class="citacao" id="${id}">“${esc(curto)}”${texto.length > 420 ? ` <button class="link" data-act="mxMais" data-alvo="${id}" data-texto="${esc(texto)}">ler tudo</button>` : ''}</blockquote>
+    html += `<div class="mx-pt" data-chave="${esc(c.chave || '')}" data-ia="${r.iaAtiva ? 1 : 0}">${mxTraducaoHtml(c, r.iaAtiva)}</div>
       <div class="autor">${esc(c.autor)} <span class="muted">· comentário a ${esc(c.referencia)} · <i>${esc(c.obra)}</i></span></div>
-      <div class="small muted" style="margin-top:4px">${c.traducao ? 'Tradução assistida por IA · ' : (r.iaAtiva ? '' : 'Ative a IA para ver em português · ')}
-        <details style="display:inline"><summary style="display:inline;cursor:pointer;color:var(--accent)">original</summary><p class="serif" style="font-size:16px;margin:6px 0">${esc(c.original)}</p></details>
-        · <a href="${esc(c.url)}" target="_blank" rel="noopener">fonte</a></div>`;
+      <div class="mx-en"><div class="mx-en-rot">Original em inglês</div>${mxTextoLongo(c.original, 'en')}</div>
+      <div class="small muted" style="margin-top:6px">${c.traducao ? 'Tradução assistida por IA, revise antes de citar · ' : ''}<a href="${esc(c.url)}" target="_blank" rel="noopener">fonte</a></div>`;
   } else {
     html += `<p class="muted small" style="margin:0 0 6px">${r.erro ? esc(r.erro) : 'Nenhum comentário clássico encontrado para este trecho.'}</p>`;
   }
@@ -558,7 +600,33 @@ function htmlMestres(r, ref) {
   html += `<div style="margin-top:12px"><button class="btn sm sec" data-act="mxNova" data-ref="${esc(ref)}">＋ Citação sobre este trecho</button></div>`;
   return html;
 }
-GLOBAL_ACTS.mxMais = el => { const b = document.getElementById(el.dataset.alvo); if (b) b.textContent = '“' + el.dataset.texto + '”'; };
+function mxTextoLongo(texto, cls) {
+  texto = String(texto || '');
+  if (texto.length <= 420) return `<p class="mx-${cls}-txt">${cls === 'pt' ? '“' + esc(texto) + '”' : esc(texto)}</p>`;
+  const curto = texto.slice(0, 400).replace(/\s+\S*$/, '') + '…';
+  return `<p class="mx-${cls}-txt">${cls === 'pt' ? '“' + esc(curto) + '”' : esc(curto)} <button class="link" data-act="mxMais" data-texto="${esc(texto)}" data-aspas="${cls === 'pt' ? 1 : 0}">ler tudo</button></p>`;
+}
+function mxTraducaoHtml(c, iaAtiva) {
+  if (c.traducao) return `<blockquote class="citacao">${mxTextoLongo(c.traducao, 'pt')}</blockquote>`;
+  if (!iaAtiva) return `<p class="muted small" style="margin:0 0 6px">Ative o Assistente IA em Configurações para ver a tradução em português.</p>`;
+  return `<p class="muted small mx-traduzindo" style="margin:0 0 6px"><span class="spinner"></span> Traduzindo para o português...</p>`;
+}
+/** Depois de desenhar: se o comentário ainda está só em inglês, traduz e atualiza o cartão. */
+async function mxTraduzir(box) {
+  const alvo = box && box.querySelector('.mx-pt');
+  if (!alvo || alvo.dataset.ia !== '1' || !alvo.dataset.chave || !alvo.querySelector('.mx-traduzindo')) return;
+  try {
+    const r = await api('traduzirComentario', alvo.dataset.chave);
+    if (!alvo.isConnected) return;
+    alvo.innerHTML = mxTraducaoHtml({ traducao: r.traducao }, true);
+    const rot = box.querySelector('.small.muted a[target]'); if (rot && !/Tradução assistida/.test(rot.parentNode.textContent)) rot.insertAdjacentText('beforebegin', 'Tradução assistida por IA, revise antes de citar · ');
+  } catch (e) {
+    if (!alvo.isConnected) return;
+    alvo.innerHTML = `<p class="muted small" style="margin:0 0 6px">Não consegui traduzir agora (${esc(e && e.message ? e.message : String(e))}). <button class="link" data-act="mxRetraduzir">tentar de novo</button></p>`;
+  }
+}
+GLOBAL_ACTS.mxRetraduzir = el => { const box = el.closest('.mestres') || el.closest('#mxDlg'); const alvo = el.closest('.mx-pt'); alvo.innerHTML = mxTraducaoHtml({}, true); mxTraduzir(box); };
+GLOBAL_ACTS.mxMais = el => { const p = el.parentNode; const t = el.dataset.texto; p.textContent = el.dataset.aspas === '1' ? '“' + t + '”' : t; };
 GLOBAL_ACTS.mxNova = el => editarCitacao(null, el.dataset.ref);
 GLOBAL_ACTS.mxTentar = el => { const box = el.closest('.mestres'); if (!box) return; box.innerHTML = '<div class="loading" style="padding:12px 0;text-align:left"><span class="spinner"></span> Buscando a palavra dos mestres...</div>'; carregarMestres(box, el.dataset.ref); };
 GLOBAL_ACTS.mxEditar = el => editarCitacao(el.dataset.id);
@@ -590,7 +658,7 @@ async function editarCitacao(id, ref) {
 async function dialogoMestres(ref, label) {
   openModal(`<h2>Palavra dos mestres <span class="tag-biblia">${esc(label || '')}</span></h2><div id="mxDlg"><div class="loading"><span class="spinner"></span> Buscando o comentário...</div></div>
     <div class="actions"><button class="btn" data-act="fecharModal">Fechar</button></div>`, { tamanho: 'wide' });
-  try { const r = await api('palavraDosMestres', ref); const el = $('#mxDlg'); if (el) el.innerHTML = htmlMestres(r, ref); }
+  try { const r = await api('palavraDosMestres', ref); const el = $('#mxDlg'); if (el) { el.innerHTML = htmlMestres(r, ref); mxTraduzir(el); } }
   catch (e) { const el = $('#mxDlg'); if (el) el.innerHTML = `<p class="aviso">${esc(msgErro(e))}</p>`; }
 }
 

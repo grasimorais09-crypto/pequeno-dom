@@ -5,7 +5,7 @@ const tod = `<html><body><h3>Psalms Chapter 23</h3><p>psa 23:0</p><p>Intro do sa
 <p>Psalms 23:2</p><p>psa 23:2</p><p>Exposição do verso 2.</p><h4>Explanatory Notes and Quaint Sayings</h4><p>psa 23:1</p><p>TEXTO DE OUTRO AUTOR QUE NAO PODE APARECER</p><p>Hints to Preachers</p></body></html>`;
 const bh = `<html><head><script>var x="91:9 nao";</script></head><body><div id="topheading">Psalm 91</div><p><a href="/psalms/91-1.htm">Psalm 91:1</a></p><p>He that dwelleth in the secret place of the most High shall abide under the shadow of the Almighty.</p><p class="comm"><b>91:1</b> He &ndash; He that makes God his habitation and refuge.</p><p><a>Psalm 91:2</a></p><p>I will say of the LORD...</p><p><b>91:3</b> Snare &#8211; From the secret plots of his enemies.</p></body></html>`;
 let calls=0;
-const W=makeWorld({fetch:(url,o)=>{ calls++; if(url.includes('biblehub.com/commentaries/wes/psalms/91.htm')) return [200,bh]; if(url.includes('sacred-texts.com/bib/cmt/tod/psa091')) return [403,'Forbidden']; if(url.includes('biblehub.com/commentaries/wes/romans/12')) return [403,'x']; if(url.includes('wesley/rom012')) return [403,'x']; if(url.includes('wesley/joh003')) return [200,wes]; if(url.includes('tod/psa023')) return [200,tod]; if(url.includes('generateContent')) return [200,{candidates:[{content:{parts:[{text:JSON.stringify({traducao:'Deus amou o mundo de tal maneira - isto é, todos os homens debaixo do céu.'})}]}}]}]; if(url.includes('/models')) return [200,{}]; return [404,'']; }});
+const W=makeWorld({fetch:(url,o)=>{ calls++; if(url.includes('biblehub.com/commentaries/wes/psalms/91.htm')) return [200,bh]; if(url.includes('sacred-texts.com/bib/cmt/tod/psa091')) return [403,'Forbidden']; if(url.includes('biblehub.com/commentaries/wes/romans/12')) return [403,'x']; if(url.includes('wesley/rom012')) return [403,'x']; if(url.includes('wesley/joh003')) return [200,wes]; if(url.includes('tod/psa023')) return [200,tod]; if(url.includes('generateContent') && JSON.parse(o.payload).tools) return [400,'Search grounding is not supported']; if(url.includes('generateContent') && /Pergunta da autora/.test(JSON.parse(o.payload).contents[0].parts[0].text)) return [200,{candidates:[{content:{parts:[{text:'Resposta sobre Jonas.\nREFERÊNCIAS: Jonas 4:2; Livro Falso 1:1'}]}}]}]; if(url.includes('generateContent')) return [200,{candidates:[{content:{parts:[{text:JSON.stringify({traducao:'Deus amou o mundo de tal maneira - isto é, todos os homens debaixo do céu.'})}]}}]}]; if(url.includes('/models')) return [200,{}]; return [404,'']; }});
 W.ctx.UrlFetchApp.fetch = ((orig)=> (u,o)=>{ const r=orig(u,o); const t=r.getContentText; return Object.assign(r,{getContentText:()=>t()}); })(W.ctx.UrlFetchApp.fetch);
 W.load(['Code.gs','Db.gs','Biblia.gs','IA.gs','Compartilhar.gs','Backup.gs','Comentarios.gs','Seguranca.gs'].map(f=>require('path').join(__dirname,'../apps-script/')+'/'+f));
 const {G}=comoAdmin(W);
@@ -29,4 +29,12 @@ const ps=G.comentarioClassico('Sl 91:1-2'); assert.equal(ps.autor,'John Wesley')
 assert.equal(G.comentarioClassico('Sl 91:3').original.indexOf('Snare'),0);
 assert.throws(()=>G.comentarioClassico('Rm 12:1'),/não respondeu agora \(biblehub: código 403; sacredtexts: código 403\)/);
 const pm2=G.palavraDosMestres('Rm 12:1'); assert(/403/.test(pm2.erro)); assert(Array.isArray(pm2.citacoes));
+// tradução sob demanda (a tela pede depois de mostrar o original)
+const c0=G.comentarioClassico('Jo 3:1',{traduzir:false}); assert.equal(c0.traducao,''); assert(c0.chave);
+assert(G.traduzirComentario(c0.chave).traducao.startsWith('Deus amou')); assert(G.comentarioClassico('Jo 3:1').traducao.startsWith('Deus amou'));
+assert.throws(()=>G.traduzirComentario('nao-existe'),/não encontrado/);
+// pesquisa: sem a busca na internet disponível, responde sem ela e avisa
+const pq=G.iaSugerir('pesquisar',{pergunta:'Quem foi Jonas?',contexto:'Profeta Jonas',web:true}).resultado;
+assert.equal(pq.resposta,'Resposta sobre Jonas.'); assert.equal(pq.referencias[0].label,'Jonas 4:2'); assert.deepEqual(pq.descartadas,['Livro Falso 1:1']);
+assert.equal(pq.usouWeb,false); assert(/não está disponível/.test(pq.aviso));
 console.log('MESTRES OK', G.diagnosticoComentarios('Jo 3:16').versiculosComNota);

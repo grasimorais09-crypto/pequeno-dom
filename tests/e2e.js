@@ -11,6 +11,11 @@ function gem(p){
   if (p.includes('Revise o texto')) { const t=p.split('TEXTO:\n')[1].split('\n\nFormato')[0]; return {textoRevisado:t.replace('mais eu','mas eu').replace('fe','fé'),alteracoes:['"mais" → "mas"','acento em "fé"']}; }
   if (p.includes('roteiro de testemunho')) return {roteiro:'## Abertura (1 min)\nBoa noite! Quero contar como Deus me sustentou.\n\n## O medo (2 min)\nEm 2019 recebi uma notícia difícil... [completar: detalhes]\n\n## A virada (2 min)\nFoi quando entendi que não estava só.',secoes:[{titulo:'Abertura',minutos:1}],referencias:['Salmos 23:4']};
   if (p.includes('Traduza fielmente')) return {traducao:'O Senhor é fiel para guardar o seu povo em toda provação, e as suas promessas nunca falham aos que nele confiam.'};
+  if (p.includes('Monte um estudo')) return {titulo:'O profeta Isaías',resumo:'Um estudo sobre a santidade de Deus e o Servo.',contexto:'Isaías profetizou em Judá no século VIII a.C.',
+    secoes:[{titulo:'O chamado',explicacao:'Isaías vê a glória de Deus no templo.',pontos:['Santidade','Purificação'],referencias:['Isaías 6:1-8','Livro Falso 2:2']},
+      {titulo:'O Servo sofredor',explicacao:'O capítulo 53 descreve o Servo que carrega as dores.',pontos:['Substituição'],referencias:['Isaías 53:4-6','Isaías 53']}],
+    palavrasChave:[{termo:'Santo',original:'qadosh',sentido:'separado, distinto'}],aplicacao:['Viver diante de um Deus santo.'],perguntas:['O que a visão de Isaías ensina sobre adoração?'],leituraSugerida:['Isaías 40'],observacoes:''};
+  if (p.includes('Pergunta da autora')) return 'Isaías atuou entre c. 740 e 680 a.C.\n## Contexto\nJudá vivia sob ameaça da **Assíria**.\n- Reis: Uzias a Ezequias\nREFERÊNCIAS: Isaías 1:1; Isaías 6:1; Livro Falso 1:1';
   return {resposta:'ok',fontes:[],referencias:[]};
 }
 function router(url,o){
@@ -21,7 +26,9 @@ function router(url,o){
   }
   if (url.includes('generativelanguage')) {
     if (url.includes('batchEmbedContents')) { const p=JSON.parse(o.payload); return [200,{embeddings:p.requests.map(r=>({values:vecFor(r.content.parts[0].text)}))}]; }
-    if (url.includes('generateContent')) { const p=JSON.parse(o.payload); return [200,{candidates:[{content:{parts:[{text:JSON.stringify(gem(p.contents[0].parts[0].text))}]}}]}]; }
+    if (url.includes('generateContent')) { const p=JSON.parse(o.payload); const g=gem(p.contents[0].parts[0].text); const cand={content:{parts:[{text:typeof g==='string'?g:JSON.stringify(g)}]}};
+      if (p.tools) cand.groundingMetadata={groundingChunks:[{web:{uri:'https://exemplo.org/isaias',title:'exemplo.org'}},{web:{uri:'https://exemplo.org/isaias',title:'dup'}}]};
+      return [200,{candidates:[cand]}]; }
     if (url.includes('/models')) return [200,{models:[]}];
   }
   if (url.includes('sacred-texts.com')) { const m=url.match(/\/(wesley|tod)\/([a-z0-9]{3})(\d{3})\.htm/); const ab=m[2], cap=Number(m[3]); let h='<h3>Chapter</h3>'; for(let v=1;v<=30;v++) h+=`<p>Book ${cap}:${v}</p><p>${ab} ${cap}:${v}</p><p>${m[1]==='tod'?'Spurgeon':'Wesley'} on verse ${v}: the Lord is faithful to keep his people in every trial, and his promises never fail those who trust him.</p>`; return [200,h+'<p>Next: x</p>']; }
@@ -118,6 +125,26 @@ const calls = [];
   await click('.verso[data-v="16"]'); await click('[data-act="vIA"]'); await wait(800); await shot('11_ia_explicar'); await click('[data-act="fecharModal"]');
   await click('.verso[data-v="17"]'); await click('[data-act="vMestres"]'); await wait(800); await shot('11b_mestres_biblia'); await click('[data-act="mxNova"]'); await wait(500); await pg.fill('#qForm [name="Autor"]','Billy Graham'); await pg.fill('#qForm [name="Texto"]','Citação de teste cadastrada.'); await pg.fill('#qForm [name="Fonte"]','Livro de teste, p. 10'); await click('#qOk'); await wait(500);
   await click('[data-act="bLido"]'); await wait(400);
+  // Palavra dos mestres: tradução em cima e inglês embaixo
+  await pg.evaluate(()=>{ S.dirty=false; go('inicio'); }); await wait(1600);
+  step('mestres no início: pt='+await pg.locator('#mestresHome .mx-pt .citacao').count()+' en='+await pg.locator('#mestresHome .mx-en').count()+' traduzindo='+await pg.locator('#mestresHome .mx-traduzindo').count());
+  await shot('11c_mestres_pt_en');
+  // Estudos: sugestões e estudo completo
+  await pg.evaluate(()=>{ S.dirty=false; go('estudos'); }); await wait(700);
+  await click('[data-act="temaEst"][data-tema="Graça"]'); step('tema escolhido: '+await pg.inputValue('#temaLivre'));
+  await pg.fill('#temaLivre','O profeta Isaías'); await click('[data-act="montarEstudo"]'); await wait(1500); await shot('11d_estudo_tema');
+  step('estudo: seções='+await pg.locator('#modalBox .ia-bloco').count()+' textos bíblicos='+await pg.locator('#modalBox [data-texto-biblico] .passagem').count()+' descartadas='+await pg.locator('#modalBox .aviso').count());
+  await click('#modalBox [data-act="verRefInline"]'); await wait(600); step('passagem dentro do estudo: '+await pg.locator('#modalBox [id^="pi-"]').count()+' (modal aberto: '+await pg.isVisible('[data-act="iaOk"]')+')');
+  await click('[data-act="iaOk"]'); await wait(1200); step('estudo salvo e aberto: '+(await txt('#pageTitle')));
+  // Profetas
+  await pg.evaluate(()=>{ S.dirty=false; go('profetas'); }); await wait(700); await shot('11e_profetas');
+  step('profetas listados: '+await pg.locator('.profeta').count());
+  await click('[data-act="abrirProfeta"][data-id="isaias"]'); await wait(1200); await shot('11f_isaias');
+  step('Isaías: título='+(await txt('#pageTitle'))+' chave='+await pg.locator('#pChave .passagem').count()+' meus estudos='+await pg.locator('#pMeus .linha').count());
+  await pg.fill('#pPerg','Em que época Isaías profetizou?'); await click('[data-act="pPerg"]'); await wait(1500); await shot('11g_pergunta_profeta');
+  step('pesquisa: fontes='+await pg.locator('#modalBox a[href^="https://exemplo.org"]').count()+' refs='+await pg.locator('#modalBox [data-act="verRefInline"]').count()+' subtitulo='+await pg.locator('#modalBox .ia-sub').count());
+  await click('[data-act="fecharModal"]'); await wait(300);
+  await pg.evaluate(()=>{ S.dirty=false; go('biblia',{ref:'JHN.3'}); }); await wait(1200);
   await click('[data-act="vLimpar"]').catch(()=>{});
   await shot('12_biblia_marcada');
   step('versos marcados: '+await pg.locator('.verso.hl-amarelo').count()+' destacados, ★='+(await txt('#bTexto')).split('★').length);
@@ -195,7 +222,7 @@ const calls = [];
   step('membro entrou: '+(await txt('#pageTitle'))+' | rodapé: '+(await txt('.userchip')).replace(/\s+/g,' '));
   await pg.evaluate(()=>go('config')); await wait(600); step('abas de config do membro: '+await pg.locator('#content .tabs button').count());
   await pg.setViewportSize({width:390,height:844});
-  for (const [pgn,par] of [['inicio',{}],['agenda',{}],['diario',{}],['diario',{novo:1}],['estudos',{}],['biblioteca',{novo:1}],['testemunhos',{novo:1}],['escritos',{}],['assistente',{}],['busca',{q:'medo'}],['config',{}],['biblia',{aba:'progresso'}]]) {
+  for (const [pgn,par] of [['profetas',{}],['profetas',{id:'isaias'}],['inicio',{}],['agenda',{}],['diario',{}],['diario',{novo:1}],['estudos',{}],['biblioteca',{novo:1}],['testemunhos',{novo:1}],['escritos',{}],['assistente',{}],['busca',{q:'medo'}],['config',{}],['biblia',{aba:'progresso'}]]) {
     await pg.evaluate(([a,b])=>{ S.dirty=false; go(a,b); },[pgn,par]); await wait(700);
     const larg = await pg.evaluate(()=>document.documentElement.scrollWidth);
     if (larg>392) step('ESTOURO no celular: '+pgn+' '+JSON.stringify(par)+' largura='+larg);

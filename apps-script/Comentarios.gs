@@ -190,23 +190,41 @@ function comentarioClassico(ref, opcoes) {
     }
 
     if (!reg['Tradução'] && opcoes.traduzir !== false && iaStatus().ativa) {
-      try {
-        const tr = gemini_('Traduza fielmente para o português do Brasil o comentário bíblico abaixo, de ' + reg['Autor'] + '. ' +
-          'Não acrescente, não resuma e não interprete: apenas traduza, mantendo o tom e as citações bíblicas como referências. ' +
-          'Formato: {"traducao": string}\n\nTEXTO:\n' + reg['Original'], { temp: 0.1 });
-        reg['Tradução'] = String(tr.traducao || '').slice(0, 6000);
-        const t2 = readTable_(sh);
-        const i2 = t2.values.findIndex(function (x, j) { return j > 0 && x[t2.c['Chave']] === reg['Chave']; });
-        if (i2 > 0 && reg['Tradução']) writeRecord_(sh, t2, i2, { 'Tradução': reg['Tradução'] });
-      } catch (e) { /* mostra o original se a tradução falhar */ }
+      try { reg['Tradução'] = traduzirRegistroComentario_(sh, reg); } catch (e) { /* mostra o original; a tela tenta traduzir de novo */ }
     }
     return {
+      chave: String(reg['Chave']),
       autor: String(reg['Autor']), obra: String(reg['Obra']), referencia: String(reg['Referência']),
       original: String(reg['Original']), traducao: String(reg['Tradução'] || ''), url: String(reg['URL']),
       traduzidoPorIA: !!reg['Tradução']
     };
   }
   return null;
+}
+
+function traduzirRegistroComentario_(sh, reg) {
+  const tr = gemini_('Traduza fielmente para o português do Brasil o comentário bíblico abaixo, de ' + reg['Autor'] + '. ' +
+    'Não acrescente, não resuma e não interprete: apenas traduza, mantendo o tom. Referências bíblicas ficam no formato brasileiro (ex.: Jo 3:16). ' +
+    'Formato: {"traducao": string}\n\nTEXTO:\n' + reg['Original'], { temp: 0.1 });
+  const traducao = String((tr && tr.traducao) || '').trim().slice(0, 6000);
+  if (!traducao) throw new Error('A IA não devolveu a tradução.');
+  const t2 = readTable_(sh);
+  const i2 = t2.values.findIndex(function (x, j) { return j > 0 && x[t2.c['Chave']] === reg['Chave']; });
+  if (i2 > 0) writeRecord_(sh, t2, i2, { 'Tradução': traducao });
+  return traducao;
+}
+
+/** Traduz (e guarda) um comentário já buscado. Chamado pela tela quando ele ainda está só em inglês. */
+function traduzirComentario(chave) {
+  exigirSessao_();
+  if (!iaStatus().ativa) throw new Error('Ative o Assistente IA em Configurações para traduzir.');
+  const sh = sheet_('comentarios');
+  const t = readTable_(sh);
+  const idx = t.values.findIndex(function (x, j) { return j > 0 && x[t.c['Chave']] === String(chave); });
+  if (idx < 1) throw new Error('Comentário não encontrado.');
+  const reg = rowObj_(t, t.values[idx]);
+  if (reg['Tradução']) return { traducao: String(reg['Tradução']) };
+  return { traducao: traduzirRegistroComentario_(sh, reg) };
 }
 
 /** Citações cadastradas pela usuária que tocam o trecho (mesmo capítulo e versículos que se cruzam). */
@@ -228,7 +246,7 @@ function palavraDosMestres(ref) {
   exigirSessao_();
   let comentario = null, erro = '';
   let citacoes = [], iaAtiva = false;
-  try { comentario = comentarioClassico(ref); } catch (e) { erro = 'Comentário: ' + e.message; }
+  try { comentario = comentarioClassico(ref, { traduzir: false }); } catch (e) { erro = 'Comentário: ' + e.message; }
   try { citacoes = citacoesDoTrecho(ref); } catch (e) { erro = (erro ? erro + ' · ' : '') + 'Citações: ' + e.message; }
   try { iaAtiva = iaStatus().ativa; } catch (e) { iaAtiva = false; }
   return { comentario: comentario, citacoes: citacoes, erro: erro, iaAtiva: iaAtiva };

@@ -106,6 +106,60 @@ function gemini_(prompt, opts) {
   return parseJsonIA_(texto);
 }
 
+/**
+ * Resposta em texto, com pesquisa no Google (quando "web" é true) e as fontes consultadas.
+ * Se a pesquisa não estiver disponível na conta (limite ou modelo), responde sem ela e avisa.
+ */
+function geminiPesquisa_(prompt, opts) {
+  exigirIA_();
+  opts = opts || {};
+  const modelo = String(getSetting_('IAModelo') || IA_MODELO_PADRAO);
+  const chamar = function (comWeb) {
+    const payload = {
+      systemInstruction: { parts: [{ text: IA_REGRAS_TEXTO }] },
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: { temperature: opts.temp == null ? 0.3 : opts.temp, maxOutputTokens: 8192 }
+    };
+    if (comWeb) payload.tools = [{ google_search: {} }];
+    let resp;
+    for (let i = 0; i < 3; i++) {
+      resp = UrlFetchApp.fetch(IA_URL + encodeURIComponent(modelo) + ':generateContent', {
+        method: 'post', contentType: 'application/json', payload: JSON.stringify(payload),
+        headers: { 'x-goog-api-key': iaKey_() }, muteHttpExceptions: true
+      });
+      const c = resp.getResponseCode();
+      if (c === 500 || c === 503) { Utilities.sleep(1500 * (i + 1)); continue; }
+      break;
+    }
+    return resp;
+  };
+  let usouWeb = !!opts.web, aviso = '';
+  let resp = chamar(usouWeb);
+  if (usouWeb && resp.getResponseCode() !== 200) {
+    aviso = 'A pesquisa na internet não está disponível agora (código ' + resp.getResponseCode() + '); a resposta usa só o conhecimento da IA.';
+    usouWeb = false;
+    resp = chamar(false);
+  }
+  const code = resp.getResponseCode();
+  const body = resp.getContentText();
+  if (code === 429) throw new Error('Limite de uso do Gemini atingido. Aguarde um pouco e tente de novo.');
+  if (code === 404) throw new Error('Modelo "' + modelo + '" não encontrado. Ajuste o modelo em Configurações > Assistente IA.');
+  if (code !== 200) throw new Error('Erro do Gemini (' + code + '): ' + body.slice(0, 250));
+  const j = JSON.parse(body);
+  if (j.promptFeedback && j.promptFeedback.blockReason) throw new Error('O Gemini bloqueou esta solicitação (' + j.promptFeedback.blockReason + ').');
+  const cand = (j.candidates || [])[0] || {};
+  const texto = cand.content && cand.content.parts ? cand.content.parts.map(function (p) { return p.text || ''; }).join('') : '';
+  if (!texto) throw new Error('O Gemini não retornou resposta' + (cand.finishReason ? ' (' + cand.finishReason + ')' : '') + '.');
+  const vistos = {};
+  const fontes = (((cand.groundingMetadata || {}).groundingChunks) || []).map(function (g) { return g.web || {}; })
+    .filter(function (w) { if (!w.uri || vistos[w.uri]) return false; vistos[w.uri] = 1; return true; })
+    .slice(0, 8).map(function (w) { return { titulo: String(w.title || w.uri), url: String(w.uri) }; });
+  return { texto: texto, fontes: fontes, usouWeb: usouWeb && fontes.length > 0, aviso: aviso };
+}
+
+const IA_REGRAS_TEXTO = IA_REGRAS.split('\n').filter(function (l) { return l.indexOf('6.') !== 0; }).join('\n') +
+  '\n6. Responda em texto simples (sem tabelas), com parágrafos curtos e subtítulos iniciados por "## " quando ajudar.';
+
 function parseJsonIA_(texto) {
   let t = String(texto).trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '');
   try { return JSON.parse(t); } catch (e) {
@@ -162,7 +216,7 @@ function iaSugerir(tipo, entrada) {
   if (!def) throw new Error('Ação de IA desconhecida: ' + tipo);
   entrada = entrada || {};
   const ctx = def.preparar(entrada);
-  const bruto = gemini_(ctx.prompt, { temp: def.temp });
+  const bruto = def.executar ? def.executar(ctx) : gemini_(ctx.prompt, { temp: def.temp });
   const resultado = def.validar ? def.validar(bruto, ctx) : bruto;
   const id = registrarSugestao_(ctx.modulo || entrada.modulo || '', ctx.registroId || entrada.id || '', tipo, entrada, resultado);
   return { id: id, tipo: tipo, resultado: resultado };
@@ -461,6 +515,68 @@ const IA_TIPOS = {
         .map(function (f) { return { modulo: f.modulo, id: f.id, titulo: f.titulo, rotulo: MODULOS[f.modulo].rotulo }; });
       return { resposta: String(r.resposta || ''), fontes: fontes, referencias: v.refs, descartadas: v.descartadas };
     }
+  }
+};
+
+// Estudo completo e perguntas com pesquisa (Estudos Bíblicos e Profetas)
+IA_TIPOS.estudoTema = {
+  temp: 0.4,
+  preparar: function (e) {
+    const tema = String(e.tema || '').trim();
+    if (!tema) throw new Error('Escolha ou escreva um tema para estudar.');
+    const fundo = e.nivel === 'essencial' ? 'um estudo essencial (4 a 5 seções, linguagem simples)' : 'um estudo aprofundado (6 a 8 seções, com contexto histórico, literário e teológico)';
+    return { modulo: 'estudos', registroId: '', prompt:
+      'Monte ' + fundo + ' sobre o tema: "' + tema.slice(0, 200) + '".' +
+      (e.foco ? '\nFoco pedido pela autora: ' + String(e.foco).slice(0, 400) : '') +
+      (e.contexto ? '\nContexto: ' + String(e.contexto).slice(0, 1500) : '') +
+      '\nRegras do estudo: cada seção traz explicação em prosa e pontos objetivos, apoiados em passagens bíblicas (só referências, nunca o texto). ' +
+      'Prefira referências com versículos (ex.: "Isaías 53:4-6"). Datas e autorias debatidas devem ser apresentadas como aproximadas ou debatidas. ' +
+      'Quando tradições cristãs divergem, diga isso. Palavras no original (hebraico/grego) só quando tiver segurança, com a transliteração.\n\n' +
+      'Formato: {"titulo": string, "resumo": string (2-3 frases), "contexto": string, ' +
+      '"secoes": [{"titulo": string, "explicacao": string, "pontos": [strings], "referencias": ["Livro cap:vers"]}], ' +
+      '"palavrasChave": [{"termo": string, "original": string, "sentido": string}], ' +
+      '"aplicacao": [strings], "perguntas": [strings] (perguntas para reflexão ou grupo), ' +
+      '"leituraSugerida": ["Livro cap" ou "Livro cap:vers-vers"], "observacoes": string}' };
+  },
+  validar: function (r) {
+    const desc = [];
+    const secoes = (r.secoes || []).slice(0, 10).map(function (s) {
+      const v = validarRefsIA_(s.referencias);
+      desc.push.apply(desc, v.descartadas);
+      return { titulo: String(s.titulo || ''), explicacao: String(s.explicacao || ''), pontos: (s.pontos || []).map(String).slice(0, 8), referencias: v.refs.slice(0, 6) };
+    });
+    const leit = validarRefsIA_(r.leituraSugerida);
+    desc.push.apply(desc, leit.descartadas);
+    return {
+      titulo: String(r.titulo || 'Estudo'), resumo: String(r.resumo || ''), contexto: String(r.contexto || ''), secoes: secoes,
+      palavrasChave: (r.palavrasChave || []).slice(0, 8).map(function (p) { return { termo: String(p.termo || ''), original: String(p.original || ''), sentido: String(p.sentido || '') }; }),
+      aplicacao: (r.aplicacao || []).map(String).slice(0, 6), perguntas: (r.perguntas || []).map(String).slice(0, 8),
+      leituraSugerida: leit.refs.slice(0, 12), observacoes: String(r.observacoes || ''), descartadas: desc
+    };
+  }
+};
+
+IA_TIPOS.pesquisar = {
+  temp: 0.3,
+  preparar: function (e) {
+    const pergunta = String(e.pergunta || '').trim();
+    if (!pergunta) throw new Error('Escreva sua pergunta.');
+    return { modulo: 'estudos', registroId: '', web: e.web !== false, prompt:
+      (e.contexto ? 'Assunto do estudo: ' + String(e.contexto).slice(0, 300) + '\n' : '') +
+      'Pergunta da autora: ' + pergunta.slice(0, 1500) + '\n\n' +
+      'Responda de forma completa e organizada. Separe o que é fato histórico/bíblico do que é interpretação. ' +
+      'Cite passagens bíblicas só pela referência. Se não houver certeza, diga. ' +
+      'Na ÚLTIMA linha escreva exatamente "REFERÊNCIAS:" seguido das referências bíblicas citadas, separadas por ";" (ou "REFERÊNCIAS: nenhuma").' };
+  },
+  executar: function (ctx) { return geminiPesquisa_(ctx.prompt, { web: ctx.web, temp: 0.3 }); },
+  validar: function (r) {
+    let texto = String(r.texto || '').trim();
+    let refsTxt = '';
+    const m = texto.match(/\n?\**REFER[ÊE]NCIAS:?\**\s*:?\s*([^\n]*)\s*$/i);
+    if (m) { refsTxt = m[1]; texto = texto.slice(0, m.index).trim(); }
+    const lista = /nenhuma/i.test(refsTxt) ? [] : refsTxt.split(/;/).map(function (x) { return x.replace(/[*.]+$/g, '').trim(); }).filter(Boolean);
+    const v = validarRefsIA_(lista);
+    return { resposta: texto, referencias: v.refs.slice(0, 15), descartadas: v.descartadas, fontes: r.fontes || [], usouWeb: !!r.usouWeb, aviso: r.aviso || '' };
   }
 };
 

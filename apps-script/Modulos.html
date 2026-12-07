@@ -90,11 +90,13 @@ async function listaRegistros(m, p, tok) {
     ${filtros.tag ? `<span class="chip click" data-act="limparTag">#${esc(filtros.tag)} ✕</span>` : ''}
     <button class="btn" data-act="novoReg">＋ ${esc(def.novo)}</button></div>
     ${def.aviso ? `<p class="notice" style="margin-top:-6px">${esc(def.aviso)}</p>` : ''}
+    ${m === 'estudos' ? painelSugestoesEstudo() : ''}
     <div id="lista"><div class="loading"><span class="spinner"></span></div></div>`;
   act('novoReg', () => go(m, { novo: 1 }));
   act('limparTag', () => { delete filtros.tag; go(m, { filtros }); });
   act('filtrarTag', el => { filtros.tag = el.dataset.tag; go(m, { filtros }); });
   act('abrirReg', el => go(m, { id: el.dataset.id }));
+  if (m === 'estudos') ligarSugestoesEstudo();
   const recarregar = async () => {
     const t = S.tok;
     const r = await tentar('listarRegistros', m, filtros);
@@ -473,5 +475,231 @@ PAGES.assistente = async (p, tok) => {
 async function salvarComoEstudo(titulo, tema, conteudo, refs, tipo) {
   const r = await tentar('salvarRegistro', 'estudos', { 'Título': titulo, Tipo: tipo || 'Passagem', Tema: tema, 'Conteúdo': conteudo, 'Referências': (refs || []).join('; '), Andamento: 'Em andamento' });
   if (r) { toast('Salvo em Estudos Bíblicos.'); go('estudos', { id: r.registro.ID }); }
+}
+
+/* ===================== ESTUDOS: SUGESTÕES E ESTUDO COMPLETO ===================== */
+
+const TEMAS_ESTUDO = {
+  'Fundamentos da fé': ['Graça', 'Fé', 'Arrependimento', 'Salvação', 'Santificação', 'O Espírito Santo', 'Oração', 'Perdão', 'A Trindade'],
+  'Vida cristã': ['Ansiedade e confiança em Deus', 'Identidade em Cristo', 'Propósito e chamado', 'Sofrimento e esperança', 'Gratidão', 'Família', 'Generosidade', 'Batalha espiritual'],
+  'Personagens': ['Abraão', 'José do Egito', 'Moisés', 'Rute', 'Davi', 'Ester', 'Maria, mãe de Jesus', 'Pedro', 'Paulo'],
+  'Profecia e Reino': ['O Messias no Antigo Testamento', 'O Dia do Senhor', 'A nova aliança', 'O Reino de Deus', 'A volta de Cristo'],
+  'Livros': ['Salmos', 'Provérbios', 'Evangelho de João', 'Atos dos Apóstolos', 'Romanos', 'Apocalipse']
+};
+
+function painelSugestoesEstudo() {
+  return `<details class="panel" id="sugEstudo" style="margin-bottom:16px" open>
+    <summary style="cursor:pointer;list-style:none"><span class="eyebrow">Sugestões de estudo</span>
+      <span class="muted small" style="margin-left:8px">Escolha um tema e a IA monta o estudo completo, com as passagens da sua Bíblia.</span></summary>
+    <div class="temas">${Object.keys(TEMAS_ESTUDO).map(g => `<span class="grupo-tema">${esc(g)}</span>` +
+      TEMAS_ESTUDO[g].map(t => `<button class="chip click" data-act="temaEst" data-tema="${esc(t)}">${esc(t)}</button>`).join('')).join('')}
+      <span class="grupo-tema">Profetas</span><button class="chip gold click" data-act="nav" data-page="profetas">✶ Estudar os profetas</button></div>
+    <div class="formgrid" style="margin-top:12px">
+      <div class="field full"><label>Quero estudar sobre...</label><input id="temaLivre" placeholder="Ex.: o perdão na vida de José; o que a Bíblia diz sobre o medo"></div>
+      <div class="field"><label>Profundidade</label><select id="temaNivel"><option value="aprofundado">Aprofundado</option><option value="essencial">Essencial</option></select></div>
+      <div class="field"><label>Foco (opcional)</label><input id="temaFoco" placeholder="Ex.: para um grupo de mulheres"></div>
+    </div>
+    <div class="btnrow" style="margin-top:8px"><button class="btn ia" data-act="montarEstudo">✦ Montar estudo</button></div>
+  </details>`;
+}
+
+function ligarSugestoesEstudo() {
+  act('temaEst', el => { $('#temaLivre').value = el.dataset.tema; $('#temaLivre').focus(); $$('#sugEstudo [data-act="temaEst"]').forEach(b => b.classList.toggle('gold', b === el)); });
+  act('montarEstudo', () => {
+    const tema = $('#temaLivre').value.trim();
+    if (!tema) return toast('Escolha um tema ou escreva o que quer estudar.');
+    abrirEstudoTema(tema, { nivel: $('#temaNivel').value, foco: $('#temaFoco').value.trim() });
+  });
+  $('#temaLivre').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ACTS.montarEstudo(); } });
+}
+
+/** Converte o estudo aprovado em texto para o editor de Estudos. */
+function estudoParaTexto(r) {
+  const L = [];
+  if (r.resumo) L.push(r.resumo, '');
+  if (r.contexto) L.push('## Contexto', r.contexto, '');
+  r.secoes.forEach((sc, i) => {
+    L.push(`## ${i + 1}. ${sc.titulo}`, sc.explicacao);
+    sc.pontos.forEach(x => L.push('- ' + x));
+    if (sc.referencias.length) L.push('Passagens: ' + sc.referencias.map(x => x.label).join('; '));
+    L.push('');
+  });
+  if (r.palavrasChave.length) { L.push('## Palavras-chave'); r.palavrasChave.forEach(p => L.push(`- ${p.termo}${p.original ? ' (' + p.original + ')' : ''}: ${p.sentido}`)); L.push(''); }
+  if (r.aplicacao.length) { L.push('## Para a vida'); r.aplicacao.forEach(x => L.push('- ' + x)); L.push(''); }
+  if (r.perguntas.length) { L.push('## Perguntas para reflexão'); r.perguntas.forEach((x, i) => L.push(`${i + 1}. ${x}`)); L.push(''); }
+  if (r.leituraSugerida.length) L.push('## Leitura sugerida', r.leituraSugerida.map(x => x.label).join('; '), '');
+  L.push('(Estudo montado com ajuda da IA e revisado por mim.)');
+  return L.join('\n');
+}
+
+function abrirEstudoTema(tema, o) {
+  o = o || {};
+  iaAcao('estudoTema', { tema: tema, nivel: o.nivel || 'aprofundado', foco: o.foco || '', contexto: o.contexto || '' }, {
+    aoAprovar: r => {
+      const refs = [];
+      r.secoes.forEach(sc => sc.referencias.forEach(x => { if (refs.indexOf(x.label) === -1) refs.push(x.label); }));
+      return salvarComoEstudo(r.titulo, o.temaSalvo || tema, estudoParaTexto(r), refs.slice(0, 40), o.tipo || 'Tema');
+    }
+  });
+}
+
+function perguntarComPesquisa(pergunta, contexto, web, tema) {
+  if (!String(pergunta || '').trim()) return toast('Escreva sua pergunta.');
+  iaAcao('pesquisar', { pergunta: pergunta, contexto: contexto || '', web: web !== false }, {
+    aoAprovar: r => salvarComoEstudo('Pergunta: ' + pergunta.slice(0, 90), tema || contexto || '',
+      [r.resposta, '', r.referencias.length ? 'Passagens: ' + r.referencias.map(x => x.label).join('; ') : '',
+        r.fontes.length ? '## Fontes\n' + r.fontes.map(f => `- ${f.titulo}: ${f.url}`).join('\n') : '', '', '(Resposta pesquisada com ajuda da IA.)'].filter(x => x !== null).join('\n'),
+      r.referencias.map(x => x.label).slice(0, 30), 'Tema')
+  });
+}
+
+/* ================================ OS PROFETAS ================================ */
+// Dados de referência (datas aproximadas, como costumam ser apresentadas em bíblias de estudo).
+// Os textos bíblicos nunca ficam aqui: são carregados da versão configurada.
+
+const PROFETAS = [
+  { id: 'isaias', nome: 'Isaías', grupo: 'Profetas maiores', livro: 'ISA', caps: 66, periodo: 'c. 740–680 a.C.', publico: 'Judá e Jerusalém',
+    reis: 'Uzias, Jotão, Acaz e Ezequias (Is 1:1)', resumo: 'Chamado na visão da santidade de Deus, anuncia juízo e consolo, e aponta para o Messias, o Servo sofredor e a nova criação.',
+    temas: ['Santidade de Deus', 'Juízo e consolo', 'O Messias e o Servo', 'Remanescente', 'Novos céus e nova terra'], capitulos: [6, 9, 11, 40, 53, 61],
+    chave: ['Isaías 6:8', 'Isaías 9:6', 'Isaías 40:31', 'Isaías 53:5'] },
+  { id: 'jeremias', nome: 'Jeremias', grupo: 'Profetas maiores', livro: 'JER', caps: 52, periodo: 'c. 627–580 a.C.', publico: 'Judá, antes e depois da queda de Jerusalém (586 a.C.)',
+    reis: 'De Josias a Zedequias (Jr 1:2-3)', resumo: 'O "profeta chorão" chama Judá ao arrependimento, sofre rejeição e anuncia a nova aliança escrita no coração.',
+    temas: ['Arrependimento', 'Aliança quebrada', 'Nova aliança', 'O oleiro e o barro', 'Esperança no exílio'], capitulos: [1, 18, 29, 31],
+    chave: ['Jeremias 1:5', 'Jeremias 29:11', 'Jeremias 31:33'] },
+  { id: 'lamentacoes', nome: 'Lamentações', grupo: 'Profetas maiores', livro: 'LAM', caps: 5, periodo: 'logo após 586 a.C.', publico: 'Judeus que viram a destruição de Jerusalém',
+    reis: 'Autoria tradicionalmente atribuída a Jeremias', resumo: 'Cinco poemas de luto pela queda de Jerusalém, com uma confissão de esperança no meio da dor.',
+    temas: ['Luto e lamento', 'Consequência do pecado', 'Misericórdias que se renovam'], capitulos: [3],
+    chave: ['Lamentações 3:22-23'] },
+  { id: 'ezequiel', nome: 'Ezequiel', grupo: 'Profetas maiores', livro: 'EZK', caps: 48, periodo: 'c. 593–571 a.C.', publico: 'Exilados na Babilônia (Ez 1:1-3)',
+    reis: 'Sacerdote levado no exílio de 597 a.C.', resumo: 'Vê a glória de Deus deixar o templo e voltar; anuncia responsabilidade pessoal, coração novo e a vida dada pelo Espírito.',
+    temas: ['A glória de Deus', 'Responsabilidade individual', 'Coração novo', 'Ossos secos', 'O rio que dá vida'], capitulos: [1, 18, 36, 37, 47],
+    chave: ['Ezequiel 36:26', 'Ezequiel 37:5'] },
+  { id: 'daniel', nome: 'Daniel', grupo: 'Profetas maiores', livro: 'DAN', caps: 12, periodo: 'c. 605–530 a.C.', publico: 'Judeus no exílio babilônico e persa',
+    reis: 'Nabucodonosor, Belsazar, Dario e Ciro', resumo: 'Fidelidade a Deus numa corte estrangeira e visões sobre os reinos do mundo e o Reino que não terá fim.',
+    temas: ['Soberania de Deus', 'Fidelidade no exílio', 'Os reinos e o Reino eterno', 'O Filho do Homem'], capitulos: [1, 2, 3, 6, 7, 9],
+    chave: ['Daniel 2:44', 'Daniel 3:17-18', 'Daniel 7:13-14'] },
+  { id: 'oseias', nome: 'Oseias', grupo: 'Profetas menores', livro: 'HOS', caps: 14, periodo: 'c. 755–715 a.C.', publico: 'Israel, o reino do norte',
+    reis: 'Contemporâneo de Isaías e Amós', resumo: 'O casamento com Gômer ilustra o amor fiel de Deus por um povo infiel.',
+    temas: ['Amor que não desiste', 'Idolatria como infidelidade', 'Conhecer a Deus', 'Restauração'], capitulos: [1, 2, 3, 11, 14],
+    chave: ['Oseias 6:6', 'Oseias 11:1', 'Oseias 14:4'] },
+  { id: 'joel', nome: 'Joel', grupo: 'Profetas menores', livro: 'JOL', caps: 3, periodo: 'data debatida', publico: 'Judá',
+    reis: 'Sem reis citados no livro', resumo: 'Uma praga de gafanhotos vira chamado ao arrependimento e anúncio do Dia do Senhor e do derramar do Espírito.',
+    temas: ['Dia do Senhor', 'Arrependimento sincero', 'Derramar do Espírito'], capitulos: [2],
+    chave: ['Joel 2:12-13', 'Joel 2:28-29'] },
+  { id: 'amos', nome: 'Amós', grupo: 'Profetas menores', livro: 'AMO', caps: 9, periodo: 'c. 760–750 a.C.', publico: 'Israel, o reino do norte',
+    reis: 'Pastor de Tecoa, em Judá (Am 1:1; 7:14-15)', resumo: 'Denuncia a injustiça social e o culto sem vida, e chama à justiça que corre como um rio.',
+    temas: ['Justiça social', 'Religião vazia', 'Fome da Palavra', 'Restauração de Davi'], capitulos: [1, 5, 7, 9],
+    chave: ['Amós 5:24', 'Amós 8:11'] },
+  { id: 'obadias', nome: 'Obadias', grupo: 'Profetas menores', livro: 'OBA', caps: 1, periodo: 'data debatida (talvez após 586 a.C.)', publico: 'Edom e Judá',
+    reis: 'O menor livro do Antigo Testamento', resumo: 'Juízo sobre Edom pelo orgulho e pela violência contra Judá; o reino será do Senhor.',
+    temas: ['Orgulho', 'Juízo das nações', 'O reino do Senhor'], capitulos: [1],
+    chave: ['Obadias 1:15'] },
+  { id: 'jonas', nome: 'Jonas', grupo: 'Profetas menores', livro: 'JON', caps: 4, periodo: 'c. 780–750 a.C. (2Rs 14:25)', publico: 'Nínive, capital da Assíria',
+    reis: 'Época de Jeroboão II', resumo: 'O profeta que foge, é alcançado e vê Deus ter compaixão até dos inimigos de Israel.',
+    temas: ['Misericórdia para as nações', 'Obediência', 'O coração do profeta'], capitulos: [1, 2, 3, 4],
+    chave: ['Jonas 2:9', 'Jonas 4:2'] },
+  { id: 'miqueias', nome: 'Miqueias', grupo: 'Profetas menores', livro: 'MIC', caps: 7, periodo: 'c. 735–700 a.C.', publico: 'Judá e Israel',
+    reis: 'Jotão, Acaz e Ezequias (Mq 1:1)', resumo: 'Contra a corrupção dos líderes, anuncia o governante que nasceria em Belém e resume o que Deus pede.',
+    temas: ['Justiça e misericórdia', 'Belém e o Messias', 'Perdão de Deus'], capitulos: [5, 6, 7],
+    chave: ['Miqueias 5:2', 'Miqueias 6:8', 'Miqueias 7:18'] },
+  { id: 'naum', nome: 'Naum', grupo: 'Profetas menores', livro: 'NAM', caps: 3, periodo: 'c. 663–612 a.C.', publico: 'Judá, sobre Nínive',
+    reis: 'Antes da queda de Nínive (612 a.C.)', resumo: 'Anuncia a queda de Nínive: Deus é paciente, mas justo, e é refúgio para quem confia nele.',
+    temas: ['Justiça de Deus', 'Deus refúgio', 'Queda dos opressores'], capitulos: [1],
+    chave: ['Naum 1:7'] },
+  { id: 'habacuque', nome: 'Habacuque', grupo: 'Profetas menores', livro: 'HAB', caps: 3, periodo: 'c. 609–598 a.C.', publico: 'Judá',
+    reis: 'Antes da invasão babilônica', resumo: 'Um diálogo honesto com Deus sobre o mal e a injustiça, que termina em confiança e louvor.',
+    temas: ['Perguntas a Deus', 'O justo viverá pela fé', 'Alegria apesar de tudo'], capitulos: [1, 2, 3],
+    chave: ['Habacuque 2:4', 'Habacuque 3:17-18'] },
+  { id: 'sofonias', nome: 'Sofonias', grupo: 'Profetas menores', livro: 'ZEP', caps: 3, periodo: 'c. 640–620 a.C.', publico: 'Judá',
+    reis: 'Reinado de Josias (Sf 1:1)', resumo: 'Anuncia o Dia do Senhor e um remanescente humilde sobre o qual Deus se alegra com cânticos.',
+    temas: ['Dia do Senhor', 'Remanescente humilde', 'Deus que se alegra'], capitulos: [1, 3],
+    chave: ['Sofonias 3:17'] },
+  { id: 'ageu', nome: 'Ageu', grupo: 'Profetas menores', livro: 'HAG', caps: 2, periodo: '520 a.C. (Ag 1:1)', publico: 'Judeus que voltaram do exílio',
+    reis: 'Governo de Zorobabel; sumo sacerdote Josué', resumo: 'Desperta o povo para reconstruir o templo e colocar Deus em primeiro lugar.',
+    temas: ['Prioridades', 'Reconstrução', 'Glória futura'], capitulos: [1, 2],
+    chave: ['Ageu 1:5', 'Ageu 2:9'] },
+  { id: 'zacarias', nome: 'Zacarias', grupo: 'Profetas menores', livro: 'ZEC', caps: 14, periodo: 'a partir de 520 a.C. (Zc 1:1)', publico: 'Judeus que voltaram do exílio',
+    reis: 'Contemporâneo de Ageu', resumo: 'Visões que animam a reconstrução e anunciam o Rei humilde montado num jumentinho.',
+    temas: ['Pelo Espírito de Deus', 'O Rei humilde', 'O Pastor ferido', 'Purificação'], capitulos: [1, 4, 9, 12, 14],
+    chave: ['Zacarias 4:6', 'Zacarias 9:9'] },
+  { id: 'malaquias', nome: 'Malaquias', grupo: 'Profetas menores', livro: 'MAL', caps: 4, periodo: 'c. 450–430 a.C.', publico: 'Judeus depois da reconstrução do templo',
+    reis: 'Época de Neemias', resumo: 'Em forma de perguntas e respostas, chama à fidelidade na aliança e anuncia o mensageiro que prepararia o caminho.',
+    temas: ['Fidelidade na aliança', 'Culto sincero', 'O mensageiro do Senhor', 'O Deus que não muda'], capitulos: [1, 3],
+    chave: ['Malaquias 3:1', 'Malaquias 3:6'] },
+  { id: 'samuel', nome: 'Samuel', grupo: 'Antes dos livros proféticos', capsRefs: ['1SA.3', '1SA.7', '1SA.15', '1SA.16'], periodo: 'c. 1100–1020 a.C.', publico: 'Israel no fim dos juízes',
+    reis: 'Ungiu Saul e Davi', resumo: 'Profeta, sacerdote e último juiz; ouviu Deus desde menino e conduziu Israel à monarquia.',
+    temas: ['Ouvir a Deus', 'Obedecer é melhor', 'Deus olha o coração'], chave: ['1 Samuel 3:10', '1 Samuel 15:22', '1 Samuel 16:7'] },
+  { id: 'nata', nome: 'Natã', grupo: 'Antes dos livros proféticos', capsRefs: ['2SA.7', '2SA.12'], periodo: 'c. 1000–970 a.C.', publico: 'O rei Davi',
+    reis: 'Corte de Davi e início de Salomão', resumo: 'Anunciou a Davi a aliança de um trono eterno e o confrontou com coragem depois do pecado com Bate-Seba.',
+    temas: ['Aliança com Davi', 'Confronto com amor', 'Arrependimento'], chave: ['2 Samuel 7:16', '2 Samuel 12:7'] },
+  { id: 'elias', nome: 'Elias', grupo: 'Antes dos livros proféticos', capsRefs: ['1KI.17', '1KI.18', '1KI.19', '2KI.2'], periodo: 'c. 870–850 a.C.', publico: 'Israel, o reino do norte',
+    reis: 'Acabe e Jezabel', resumo: 'Enfrenta a idolatria no Carmelo, conhece o cuidado de Deus no deserto e ouve o "murmúrio" no Horebe.',
+    temas: ['Coragem contra a idolatria', 'Cuidado de Deus no esgotamento', 'A voz mansa'], chave: ['1 Reis 18:21', '1 Reis 19:12'] },
+  { id: 'eliseu', nome: 'Eliseu', grupo: 'Antes dos livros proféticos', capsRefs: ['2KI.2', '2KI.4', '2KI.5', '2KI.6'], periodo: 'c. 850–800 a.C.', publico: 'Israel, o reino do norte',
+    reis: 'Sucessor de Elias', resumo: 'Recebe porção dobrada do espírito de Elias; seus milagres mostram o cuidado de Deus com pessoas comuns e até estrangeiros.',
+    temas: ['Sucessão e discipulado', 'Milagres de cuidado', 'Olhos abertos para ver'], chave: ['2 Reis 2:9', '2 Reis 6:16-17'] }
+];
+const GRUPOS_PROFETAS = ['Profetas maiores', 'Profetas menores', 'Antes dos livros proféticos'];
+
+PAGES.profetas = async (p, tok) => {
+  if (p.id) return paginaProfeta(PROFETAS.find(x => x.id === p.id), tok);
+  $('#content').innerHTML = `<div class="panel" style="margin-bottom:16px"><p style="margin:0">Os profetas falaram ao povo de Deus em momentos de crise, idolatria, exílio e reconstrução.
+      Escolha um profeta para ver o contexto, os capítulos principais, montar um estudo aprofundado ou perguntar à IA.</p>
+      <div class="formgrid" style="margin-top:12px"><div class="field full"><label>Pergunta geral sobre os profetas</label>
+      <textarea id="pPergGeral" style="min-height:60px" placeholder="Ex.: Qual a diferença entre profetas maiores e menores? Como os profetas apontam para Jesus?"></textarea></div></div>
+      <div class="btnrow" style="margin-top:8px"><button class="btn ia" data-act="pPergGeral">✦ Perguntar à IA</button>
+      <label class="check" style="margin:0"><input type="checkbox" id="pWebGeral" checked><span>Pesquisar na internet</span></label></div></div>
+    ${GRUPOS_PROFETAS.map(g => `<h3 class="serif" style="font-size:22px;margin:22px 0 10px">${esc(g)}</h3><div class="profetas-grid">${PROFETAS.filter(x => x.grupo === g).map(x => `
+      <div class="profeta" data-act="abrirProfeta" data-id="${x.id}"><h4>${esc(x.nome)}</h4><div class="meta">${esc(x.periodo)} · ${esc(x.publico)}</div><p>${esc(x.resumo)}</p></div>`).join('')}</div>`).join('')}`;
+  act('abrirProfeta', el => go('profetas', { id: el.dataset.id }));
+  act('pPergGeral', () => perguntarComPesquisa($('#pPergGeral').value, 'Os profetas da Bíblia', $('#pWebGeral').checked, 'Profetas'));
+};
+
+async function paginaProfeta(pr, tok) {
+  if (!pr) return go('profetas');
+  setTitulo(pr.nome, 'Os Profetas');
+  const leituras = pr.livro ? pr.capitulos.map(c => ({ id: pr.livro + '.' + c, label: pr.nome + ' ' + c })) : pr.capsRefs.map(id => ({ id: id, label: ({ '1SA': '1 Samuel', '2SA': '2 Samuel', '1KI': '1 Reis', '2KI': '2 Reis' })[id.split('.')[0]] + ' ' + id.split('.')[1] }));
+  $('#content').innerHTML = `<button class="voltar" data-act="nav" data-page="profetas">‹ Os Profetas</button>
+    <div class="editor"><div>
+      <div class="panel"><div class="eyebrow">${esc(pr.grupo)}</div>
+        <p class="serif" style="font-size:21px;line-height:1.45;margin:8px 0">${esc(pr.resumo)}</p>
+        <div class="ficha"><div><label>Período</label>${esc(pr.periodo)}</div><div><label>Para quem</label>${esc(pr.publico)}</div><div><label>Contexto</label>${esc(pr.reis)}</div></div>
+        <div style="margin-top:6px">${pr.temas.map(t => `<button class="chip click" data-act="pTema" data-tema="${esc(t)}" title="Montar estudo sobre este tema">${esc(t)}</button>`).join(' ')}</div>
+        <p class="muted small" style="margin:8px 0 0">Datas aproximadas, como costumam aparecer em bíblias de estudo. Toque num tema para montar um estudo sobre ele.</p></div>
+      <div class="panel"><div class="panelhead"><h3>Versículos-chave</h3></div><div id="pChave"><div class="loading"><span class="spinner"></span></div></div></div>
+      <div class="panel"><div class="panelhead"><h3>Para ler</h3>${pr.livro ? `<button class="btn sm sec" data-act="pLivro">Ler o livro desde o início</button>` : ''}</div>
+        <div class="refs-linha">${leituras.map(l => `<button class="chip gold click" data-act="pLer" data-ref="${esc(l.id)}">${esc(l.label)}</button>`).join(' ')}</div>
+        ${pr.livro ? `<p class="muted small" style="margin:8px 0 0">${pr.caps} capítulo(s) no livro.</p>` : ''}</div>
+      <div class="panel" id="pMeus"><div class="panelhead"><h3>Meus estudos sobre ${esc(pr.nome)}</h3></div><div class="loading"><span class="spinner"></span></div></div>
+    </div>
+    <div class="lateral">
+      <div class="panel"><h3 style="margin-top:0">Estudo aprofundado</h3><p class="muted small">A IA monta um estudo completo sobre ${esc(pr.nome)}: contexto histórico, mensagem, temas, ligação com Jesus e aplicação. Você revisa antes de salvar.</p>
+        <div class="field"><label>Foco (opcional)</label><input id="pFoco" placeholder="Ex.: o Servo sofredor; para pregar"></div>
+        <button class="btn block ia" data-act="pEstudo" style="margin-top:8px">✦ Montar estudo aprofundado</button></div>
+      <div class="panel"><h3 style="margin-top:0">Pergunte à IA</h3><p class="muted small">Ela pesquisa e traz a resposta com as passagens e as fontes consultadas.</p>
+        <textarea id="pPerg" style="min-height:80px" placeholder="Ex.: Em que época ${esc(pr.nome)} profetizou e o que estava acontecendo?"></textarea>
+        <label class="check" style="margin:6px 0"><input type="checkbox" id="pWeb" checked><span>Pesquisar na internet</span></label>
+        <button class="btn block ia" data-act="pPerg">✦ Perguntar</button></div>
+    </div></div>`;
+  const ctxProfeta = `${pr.nome} (${pr.grupo}; ${pr.periodo}; ${pr.publico}; ${pr.reis}). ${pr.resumo}`;
+  const temaSalvo = 'Profeta ' + pr.nome;
+  act('pLer', el => go('biblia', { ref: el.dataset.ref }));
+  act('pLivro', () => go('biblia', { ref: pr.livro + '.1' }));
+  act('pTema', el => abrirEstudoTema(el.dataset.tema + ' em ' + pr.nome, { contexto: ctxProfeta, temaSalvo: temaSalvo, tipo: 'Personagem' }));
+  act('pEstudo', () => abrirEstudoTema('O profeta ' + pr.nome + (pr.livro ? ' e o livro de ' + pr.nome : ''), { nivel: 'aprofundado', foco: $('#pFoco').value.trim() || 'contexto histórico, mensagem principal, temas, como aponta para Jesus e aplicação hoje', contexto: ctxProfeta, temaSalvo: temaSalvo, tipo: 'Personagem' }));
+  act('pPerg', () => perguntarComPesquisa($('#pPerg').value, 'Profeta ' + pr.nome, $('#pWeb').checked, temaSalvo));
+  // versículos-chave com o texto da Bíblia configurada
+  tentar('obterPassagem', pr.chave.join('; ')).then(ps => {
+    if (!vivo(tok) || !$('#pChave')) return;
+    $('#pChave').innerHTML = ps ? ps.passagens.map(x => `<div class="passagem"><b>${esc(x.label)}</b> ${x.erro ? `<span class="muted">${esc(x.erro)}</span>` : x.versos.map(v => `<sup>${v.v}</sup> ${esc(v.t)}`).join(' ')}</div>`).join('') +
+      `<p class="atribuicao" style="text-align:left;margin-top:8px">${esc(ps.atribuicao || '')}</p>` : '<p class="muted">Configure a Bíblia em Configurações para ver o texto.</p>';
+  });
+  tentar('listarRegistros', 'estudos', { q: pr.nome }).then(r => {
+    if (!vivo(tok) || !$('#pMeus')) return;
+    const itens = r ? r.itens : [];
+    $('#pMeus').innerHTML = `<div class="panelhead"><h3>Meus estudos sobre ${esc(pr.nome)}</h3></div>` + (itens.length
+      ? itens.slice(0, 8).map(x => `<div class="linha" data-act="abrir" data-tipo="estudos" data-id="${esc(x.ID)}" style="cursor:pointer"><div class="grow"><b>${esc(x._titulo)}</b><div class="muted small">${esc([x.Tipo, x.Andamento].filter(Boolean).join(' · '))}</div></div></div>`).join('')
+      : `<p class="muted small" style="margin:0">Ainda não há estudos. Monte um estudo aprofundado ou salve uma resposta da IA.</p>`);
+  });
 }
 </script>
