@@ -103,6 +103,17 @@
   .ficha{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px;margin:10px 0}
   .ficha div{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
   .ficha label{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:3px}
+  .mapa-topo{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+  .mapa-topo input{flex:1;min-width:180px}
+  .mapa-topo .seg{flex-wrap:wrap;max-width:100%}
+  .mapa-wrap{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:14px}
+  #mapa{height:min(72vh,640px);border-radius:18px;overflow:hidden;border:1px solid var(--line);background:#dfe6ee;z-index:0}
+  .mapa-info{align-self:start;max-height:min(72vh,640px);overflow:auto}
+  .lugares{display:flex;flex-wrap:wrap;gap:6px}
+  .mapa-legenda{background:rgba(255,255,255,.92);color:#222;padding:6px 10px;border-radius:10px;font:12px 'DM Sans',sans-serif;display:flex;flex-direction:column;gap:3px}
+  .mapa-legenda i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;border:1.5px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+  .leaflet-container{font-family:'DM Sans',sans-serif}
+  @media (max-width:900px){.mapa-wrap{grid-template-columns:minmax(0,1fr)}#mapa{height:58vh}.mapa-info{max-height:none}}
   .mx-en-rot{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
   .mx-en-txt{margin:0;font-size:14px;line-height:1.55;color:var(--muted);font-style:italic}
   .citacao{margin:0;font-family:var(--serif);font-size:19px;line-height:1.5;color:var(--ink)}

@@ -63,7 +63,13 @@ const calls = [];
       return JSON.stringify({res: res===undefined?null:res}); }
     catch(e){ return JSON.stringify({err:e.message}); }
   });
-  await pg.route('**/*', r => r.request().url().startsWith('file:') || r.request().url().startsWith('data:') ? r.continue() : r.abort());
+  const LF = require('path').join(__dirname,'../node_modules/leaflet/dist/');
+  const TILE = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mP4/f8/AAX+Av4N70a4AAAAAElFTkSuQmCC','base64');
+  await pg.route('**/*', r => { const u=r.request().url();
+    if (u.startsWith('file:') || u.startsWith('data:')) return r.continue();
+    if (u.includes('cdnjs.cloudflare.com/ajax/libs/leaflet/')) return r.fulfill({ path: LF + (u.endsWith('.css') ? 'leaflet.css' : 'leaflet.js') });
+    if (u.includes('arcgisonline.com')) return r.fulfill({ contentType:'image/png', body: TILE });
+    return r.abort(); });
   await pg.goto('file://'+require('path').join(__dirname,'out','app.html'));
   const wait = ms=>pg.waitForTimeout(ms);
   const shot = async n=>{ await wait(250); await pg.screenshot({path:require('path').join(__dirname,'out',`s_${n}.png`)}); };
@@ -144,6 +150,12 @@ const calls = [];
   await pg.fill('#pPerg','Em que época Isaías profetizou?'); await click('[data-act="pPerg"]'); await wait(1500); await shot('11g_pergunta_profeta');
   step('pesquisa: fontes='+await pg.locator('#modalBox a[href^="https://exemplo.org"]').count()+' refs='+await pg.locator('#modalBox [data-act="verRefInline"]').count()+' subtitulo='+await pg.locator('#modalBox .ia-sub').count());
   await click('[data-act="fecharModal"]'); await wait(300);
+  // Mapa bíblico
+  await pg.evaluate(()=>{ S.dirty=false; go('mapa'); }); await wait(1500);
+  step('mapa: pontos='+await pg.locator('#mapa .leaflet-interactive').count()+' lugares='+await pg.locator('.lugares .chip').count());
+  await pg.fill('#mBusca','cafar'); await pg.keyboard.press('Enter'); await wait(1200);
+  step('lugar: '+(await txt('#mInfo h3'))+' passagens='+await pg.locator('#mInfo .passagem').count()); await shot('11h_mapa');
+  await click('[data-act="mEpoca"][data-e="at"]'); await wait(1200); step('filtro AT: pontos='+await pg.locator('#mapa .leaflet-interactive').count());
   await pg.evaluate(()=>{ S.dirty=false; go('biblia',{ref:'JHN.3'}); }); await wait(1200);
   await click('[data-act="vLimpar"]').catch(()=>{});
   await shot('12_biblia_marcada');
@@ -222,7 +234,7 @@ const calls = [];
   step('membro entrou: '+(await txt('#pageTitle'))+' | rodapé: '+(await txt('.userchip')).replace(/\s+/g,' '));
   await pg.evaluate(()=>go('config')); await wait(600); step('abas de config do membro: '+await pg.locator('#content .tabs button').count());
   await pg.setViewportSize({width:390,height:844});
-  for (const [pgn,par] of [['profetas',{}],['profetas',{id:'isaias'}],['inicio',{}],['agenda',{}],['diario',{}],['diario',{novo:1}],['estudos',{}],['biblioteca',{novo:1}],['testemunhos',{novo:1}],['escritos',{}],['assistente',{}],['busca',{q:'medo'}],['config',{}],['biblia',{aba:'progresso'}]]) {
+  for (const [pgn,par] of [['mapa',{}],['profetas',{}],['profetas',{id:'isaias'}],['inicio',{}],['agenda',{}],['diario',{}],['diario',{novo:1}],['estudos',{}],['biblioteca',{novo:1}],['testemunhos',{novo:1}],['escritos',{}],['assistente',{}],['busca',{q:'medo'}],['config',{}],['biblia',{aba:'progresso'}]]) {
     await pg.evaluate(([a,b])=>{ S.dirty=false; go(a,b); },[pgn,par]); await wait(700);
     const larg = await pg.evaluate(()=>document.documentElement.scrollWidth);
     if (larg>392) step('ESTOURO no celular: '+pgn+' '+JSON.stringify(par)+' largura='+larg);

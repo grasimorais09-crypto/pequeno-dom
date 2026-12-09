@@ -702,4 +702,131 @@ async function paginaProfeta(pr, tok) {
       : `<p class="muted small" style="margin:0">Ainda não há estudos. Monte um estudo aprofundado ou salve uma resposta da IA.</p>`);
   });
 }
+
+/* ============================== MAPA BÍBLICO ============================== */
+// Coordenadas aproximadas dos locais bíblicos mais conhecidos (identificações tradicionais).
+// Fundo do mapa: relevo sem nomes nem fronteiras atuais, para ler a geografia da Bíblia.
+
+const LUGARES = [
+  { n: 'Jerusalém', lat: 31.778, lng: 35.235, ep: ['at', 'nt', 'ig'], d: 'Cidade de Davi e do templo; lugar da morte e ressurreição de Jesus e do Pentecostes.', refs: [['2SA.5.6-7', '2 Samuel 5:6-7'], ['1KI.8.1', '1 Reis 8:1'], ['LUK.24.1-7', 'Lucas 24:1-7'], ['ACT.2.1-4', 'Atos 2:1-4']] },
+  { n: 'Belém', lat: 31.705, lng: 35.200, ep: ['at', 'nt'], d: 'Terra de Rute e de Davi; onde Jesus nasceu.', refs: [['RUT.1.19', 'Rute 1:19'], ['1SA.16.1', '1 Samuel 16:1'], ['MIC.5.2', 'Miqueias 5:2'], ['LUK.2.4-7', 'Lucas 2:4-7']] },
+  { n: 'Hebrom', lat: 31.532, lng: 35.099, ep: ['at'], d: 'Onde Abraão morou e foi sepultado; primeira capital de Davi.', refs: [['GEN.13.18', 'Gênesis 13:18'], ['GEN.23.19', 'Gênesis 23:19'], ['2SA.2.1-4', '2 Samuel 2:1-4']] },
+  { n: 'Berseba', lat: 31.244, lng: 34.840, ep: ['at'], d: 'Poço de Abraão e Isaque; limite sul da terra ("de Dã até Berseba").', refs: [['GEN.21.31', 'Gênesis 21:31'], ['GEN.26.23-25', 'Gênesis 26:23-25'], ['1KI.19.3', '1 Reis 19:3']] },
+  { n: 'Betel', lat: 31.927, lng: 35.238, ep: ['at'], d: 'Onde Jacó sonhou com a escada e encontrou Deus.', refs: [['GEN.28.10-19', 'Gênesis 28:10-19'], ['GEN.35.1', 'Gênesis 35:1']] },
+  { n: 'Siquém', lat: 32.213, lng: 35.282, ep: ['at', 'nt'], d: 'Primeira promessa da terra a Abraão; renovação da aliança com Josué; perto do poço de Jacó (Sicar).', refs: [['GEN.12.6-7', 'Gênesis 12:6-7'], ['JOS.24.1', 'Josué 24:1'], ['JHN.4.5-6', 'João 4:5-6']] },
+  { n: 'Siló', lat: 32.056, lng: 35.290, ep: ['at'], d: 'Onde ficou o tabernáculo; Ana orou e Samuel cresceu.', refs: [['JOS.18.1', 'Josué 18:1'], ['1SA.1.9-11', '1 Samuel 1:9-11'], ['1SA.3.21', '1 Samuel 3:21']] },
+  { n: 'Jericó', lat: 31.871, lng: 35.444, ep: ['at', 'nt'], d: 'Primeira cidade conquistada por Josué; Jesus encontrou Zaqueu e o cego Bartimeu.', refs: [['JOS.6.20', 'Josué 6:20'], ['LUK.19.1-10', 'Lucas 19:1-10'], ['MRK.10.46-52', 'Marcos 10:46-52']] },
+  { n: 'Rio Jordão (Betânia além do Jordão)', lat: 31.837, lng: 35.550, ep: ['at', 'nt'], d: 'Israel atravessou o Jordão; João batizava e Jesus foi batizado.', refs: [['JOS.3.14-17', 'Josué 3:14-17'], ['2KI.5.14', '2 Reis 5:14'], ['MAT.3.13-17', 'Mateus 3:13-17'], ['JHN.1.28', 'João 1:28']] },
+  { n: 'Mar Morto (Mar Salgado)', lat: 31.500, lng: 35.480, ep: ['at'], d: 'Região de Sodoma e Gomorra; Ezequiel viu suas águas curadas.', refs: [['GEN.14.3', 'Gênesis 14:3'], ['GEN.19.24-25', 'Gênesis 19:24-25'], ['EZK.47.8-9', 'Ezequiel 47:8-9']] },
+  { n: 'En-Gedi', lat: 31.460, lng: 35.390, ep: ['at'], d: 'Oásis onde Davi se escondeu de Saul e poupou sua vida.', refs: [['1SA.24.1-7', '1 Samuel 24:1-7']] },
+  { n: 'Gibeom', lat: 31.847, lng: 35.185, ep: ['at'], d: 'Onde o sol parou na batalha de Josué; Salomão pediu sabedoria.', refs: [['JOS.10.12-13', 'Josué 10:12-13'], ['1KI.3.4-9', '1 Reis 3:4-9']] },
+  { n: 'Vale de Elá', lat: 31.695, lng: 34.960, ep: ['at'], d: 'Onde Davi venceu Golias.', refs: [['1SA.17.2', '1 Samuel 17:2'], ['1SA.17.48-50', '1 Samuel 17:48-50']] },
+  { n: 'Gaza', lat: 31.500, lng: 34.460, ep: ['at', 'ig'], d: 'Cidade filisteia de Sansão; no caminho de Gaza, Filipe batizou o eunuco etíope.', refs: [['JDG.16.21-30', 'Juízes 16:21-30'], ['ACT.8.26-38', 'Atos 8:26-38']] },
+  { n: 'Asquelom', lat: 31.664, lng: 34.546, ep: ['at'], d: 'Uma das cinco cidades dos filisteus.', refs: [['JDG.14.19', 'Juízes 14:19'], ['2SA.1.20', '2 Samuel 1:20']] },
+  { n: 'Jope', lat: 32.054, lng: 34.752, ep: ['at', 'ig'], d: 'Porto de onde Jonas fugiu; Pedro ressuscitou Tabita e teve a visão do lençol.', refs: [['JON.1.3', 'Jonas 1:3'], ['ACT.9.36-42', 'Atos 9:36-42'], ['ACT.10.9-16', 'Atos 10:9-16']] },
+  { n: 'Cesareia Marítima', lat: 32.500, lng: 34.892, ep: ['ig'], d: 'Conversão de Cornélio, primeiro gentio; Paulo ficou preso dois anos.', refs: [['ACT.10.24-48', 'Atos 10:24-48'], ['ACT.23.33', 'Atos 23:33'], ['ACT.24.27', 'Atos 24:27']] },
+  { n: 'Monte Carmelo', lat: 32.670, lng: 35.090, ep: ['at'], d: 'Elias enfrentou os profetas de Baal e o fogo desceu do céu.', refs: [['1KI.18.19-21', '1 Reis 18:19-21'], ['1KI.18.36-39', '1 Reis 18:36-39']] },
+  { n: 'Megido', lat: 32.585, lng: 35.185, ep: ['at', 'nt'], d: 'Cidade fortificada no vale de Jezreel; ligada ao nome Armagedom.', refs: [['1KI.9.15', '1 Reis 9:15'], ['2KI.23.29', '2 Reis 23:29'], ['REV.16.16', 'Apocalipse 16:16']] },
+  { n: 'Jezreel', lat: 32.557, lng: 35.330, ep: ['at'], d: 'Palácio de Acabe e a vinha de Nabote.', refs: [['1KI.21.1-3', '1 Reis 21:1-3'], ['HOS.1.4', 'Oseias 1:4']] },
+  { n: 'Monte Gilboa', lat: 32.450, lng: 35.410, ep: ['at'], d: 'Onde Saul e Jônatas morreram na batalha contra os filisteus.', refs: [['1SA.31.1-6', '1 Samuel 31:1-6'], ['2SA.1.21', '2 Samuel 1:21']] },
+  { n: 'Sunem', lat: 32.600, lng: 35.330, ep: ['at'], d: 'A mulher sunamita acolheu Eliseu, que ressuscitou seu filho.', refs: [['2KI.4.8-10', '2 Reis 4:8-10'], ['2KI.4.32-37', '2 Reis 4:32-37']] },
+  { n: 'Samaria', lat: 32.276, lng: 35.190, ep: ['at', 'ig'], d: 'Capital do reino do norte; Filipe pregou e muitos creram.', refs: [['1KI.16.24', '1 Reis 16:24'], ['2KI.17.5-6', '2 Reis 17:5-6'], ['ACT.8.5-8', 'Atos 8:5-8']] },
+  { n: 'Dã', lat: 33.249, lng: 35.652, ep: ['at'], d: 'Limite norte da terra; Jeroboão pôs ali um bezerro de ouro.', refs: [['JDG.18.29', 'Juízes 18:29'], ['1KI.12.28-29', '1 Reis 12:28-29']] },
+  { n: 'Monte Hermom', lat: 33.416, lng: 35.857, ep: ['at'], d: 'O monte mais alto da região, cujo orvalho é lembrado nos Salmos.', refs: [['DEU.3.8', 'Deuteronômio 3:8'], ['PSA.133.3', 'Salmos 133:3']] },
+  { n: 'Nazaré', lat: 32.700, lng: 35.303, ep: ['nt'], d: 'Cidade onde Jesus cresceu; anúncio do anjo a Maria.', refs: [['LUK.1.26-31', 'Lucas 1:26-31'], ['LUK.2.39-40', 'Lucas 2:39-40'], ['LUK.4.16-21', 'Lucas 4:16-21']] },
+  { n: 'Caná', lat: 32.747, lng: 35.342, ep: ['nt'], d: 'Primeiro sinal de Jesus: a água transformada em vinho.', refs: [['JHN.2.1-11', 'João 2:1-11'], ['JHN.4.46-50', 'João 4:46-50']] },
+  { n: 'Naim', lat: 32.630, lng: 35.350, ep: ['nt'], d: 'Jesus ressuscitou o filho único de uma viúva.', refs: [['LUK.7.11-15', 'Lucas 7:11-15']] },
+  { n: 'Monte Tabor', lat: 32.687, lng: 35.390, ep: ['at', 'nt'], d: 'Débora e Baraque reuniram o exército; tradicionalmente o lugar da transfiguração.', refs: [['JDG.4.6-7', 'Juízes 4:6-7'], ['MAT.17.1-2', 'Mateus 17:1-2']] },
+  { n: 'Mar da Galileia', lat: 32.820, lng: 35.590, ep: ['nt'], d: 'Chamado dos pescadores, a tempestade acalmada e Jesus andando sobre as águas.', refs: [['MAT.4.18-20', 'Mateus 4:18-20'], ['MRK.4.35-41', 'Marcos 4:35-41'], ['MAT.14.25-29', 'Mateus 14:25-29'], ['JHN.21.1-14', 'João 21:1-14']] },
+  { n: 'Cafarnaum', lat: 32.881, lng: 35.575, ep: ['nt'], d: '"Cidade de Jesus" na Galileia: casa de Pedro, o paralítico baixado pelo telhado.', refs: [['MAT.4.13', 'Mateus 4:13'], ['MRK.2.1-12', 'Marcos 2:1-12'], ['LUK.7.1-10', 'Lucas 7:1-10']] },
+  { n: 'Betsaida', lat: 32.910, lng: 35.630, ep: ['nt'], d: 'Cidade de Pedro, André e Filipe; cura de um cego.', refs: [['JHN.1.44', 'João 1:44'], ['MRK.8.22-25', 'Marcos 8:22-25']] },
+  { n: 'Magdala', lat: 32.825, lng: 35.517, ep: ['nt'], d: 'Cidade de Maria Madalena.', refs: [['LUK.8.1-2', 'Lucas 8:1-2'], ['JHN.20.16-18', 'João 20:16-18']] },
+  { n: 'Cesareia de Filipe', lat: 33.248, lng: 35.694, ep: ['nt'], d: 'Pedro confessa: "Tu és o Cristo, o Filho do Deus vivo".', refs: [['MAT.16.13-18', 'Mateus 16:13-18']] },
+  { n: 'Betânia', lat: 31.771, lng: 35.261, ep: ['nt'], d: 'Casa de Marta, Maria e Lázaro; Lázaro foi ressuscitado.', refs: [['LUK.10.38-42', 'Lucas 10:38-42'], ['JHN.11.38-44', 'João 11:38-44']] },
+  { n: 'Monte das Oliveiras', lat: 31.778, lng: 35.245, ep: ['nt', 'ig'], d: 'Getsêmani fica ao pé do monte; dali Jesus subiu ao céu.', refs: [['MAT.26.36-39', 'Mateus 26:36-39'], ['ACT.1.9-12', 'Atos 1:9-12']] },
+  { n: 'Lida', lat: 31.951, lng: 34.895, ep: ['ig'], d: 'Pedro curou Eneias, paralítico havia oito anos.', refs: [['ACT.9.32-35', 'Atos 9:32-35']] }
+];
+const EPOCAS = { at: 'Antigo Testamento', nt: 'Tempo de Jesus', ig: 'Igreja primitiva' };
+
+/** Carrega o Leaflet (biblioteca de mapas) só quando a página do mapa é aberta. */
+let LEAFLET_PROMESSA = null;
+function carregarLeaflet() {
+  if (window.L && window.L.map) return Promise.resolve(window.L);
+  if (LEAFLET_PROMESSA) return LEAFLET_PROMESSA;
+  const base = 'https:\/\/cdnjs.cloudflare.com\/ajax\/libs\/leaflet\/1.9.4\/';
+  LEAFLET_PROMESSA = new Promise((ok, falha) => {
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = base + 'leaflet.min.css'; document.head.appendChild(css);
+    const js = document.createElement('script'); js.src = base + 'leaflet.min.js';
+    js.onload = () => window.L ? ok(window.L) : falha(new Error('Leaflet não carregou'));
+    js.onerror = () => { LEAFLET_PROMESSA = null; falha(new Error('Sem conexão para carregar o mapa.')); };
+    document.head.appendChild(js);
+  });
+  return LEAFLET_PROMESSA;
+}
+
+let MAPA = null;
+PAGES.mapa = async (p, tok) => {
+  const filtro = p.epoca || 'todas';
+  const lista = LUGARES.filter(l => filtro === 'todas' || l.ep.indexOf(filtro) !== -1);
+  $('#content').innerHTML = `
+    <div class="mapa-topo">
+      <div class="seg">${[['todas', 'Todos'], ['at', EPOCAS.at], ['nt', EPOCAS.nt], ['ig', EPOCAS.ig]].map(([k, t]) => `<button class="${filtro === k ? 'on' : ''}" data-act="mEpoca" data-e="${k}">${esc(t)}</button>`).join('')}</div>
+      <input id="mBusca" placeholder="Procurar lugar..." autocomplete="off">
+    </div>
+    <div class="mapa-wrap"><div id="mapa"><div class="loading" style="padding-top:120px"><span class="spinner"></span> Abrindo o mapa...</div></div>
+      <aside class="panel mapa-info" id="mInfo"><div class="eyebrow">Mapa bíblico</div>
+        <p class="muted small" style="margin:6px 0 0">Toque num ponto do mapa ou num lugar da lista para ver o que aconteceu ali e abrir as passagens.</p></aside></div>
+    <div class="panel" style="margin-top:14px"><div class="panelhead"><h3>Lugares (${lista.length})</h3></div>
+      <div class="lugares">${lista.map(l => `<button class="chip click" data-act="mLugar" data-n="${esc(l.n)}">${esc(l.n)}</button>`).join('')}</div>
+      <p class="muted small" style="margin:10px 0 0">Localizações aproximadas, conforme as identificações tradicionais. Relevo: Esri.</p></div>`;
+  act('mEpoca', el => go('mapa', { epoca: el.dataset.e }));
+  act('mLugar', el => mostrarLugar(LUGARES.find(l => l.n === el.dataset.n), true));
+  act('mRef', el => go('biblia', { ref: el.dataset.ref }));
+  act('mPerg', el => perguntarComPesquisa('O que aconteceu em ' + el.dataset.n + ' na Bíblia? Qual a importância desse lugar e como ele é hoje?', 'Geografia bíblica: ' + el.dataset.n, true, 'Mapa bíblico'));
+  $('#mBusca').addEventListener('input', e => {
+    const q = norm(e.target.value);
+    $$('.lugares .chip').forEach(b => b.style.display = !q || norm(b.dataset.n).indexOf(q) !== -1 ? '' : 'none');
+  });
+  $('#mBusca').addEventListener('keydown', e => { if (e.key !== 'Enter') return; const b = $$('.lugares .chip').find(x => x.style.display !== 'none'); if (b) b.click(); });
+  if (p.lugar) mostrarLugar(LUGARES.find(l => l.n === p.lugar), false);
+
+  let L;
+  try { L = await carregarLeaflet(); }
+  catch (e) { if (vivo(tok) && $('#mapa')) $('#mapa').innerHTML = `<p class="muted" style="padding:24px">Não foi possível abrir o mapa agora (${esc(e.message)}). A lista de lugares abaixo continua funcionando.</p>`; return; }
+  if (!vivo(tok) || !$('#mapa')) return;
+  $('#mapa').innerHTML = '';
+  if (MAPA) { try { MAPA.remove(); } catch (e) {} }
+  MAPA = L.map('mapa', { zoomControl: true, attributionControl: true, minZoom: 6, maxZoom: 12, maxBounds: [[29.0, 33.4], [34.2, 37.2]] }).setView([32.1, 35.25], 8);
+  L.tileLayer('https:\/\/server.arcgisonline.com\/ArcGIS\/rest\/services\/World_Shaded_Relief\/MapServer\/tile\/{z}\/{y}\/{x}', { maxZoom: 13, attribution: 'Relevo &copy; Esri' }).addTo(MAPA);
+  L.tileLayer('https:\/\/server.arcgisonline.com\/ArcGIS\/rest\/services\/World_Ocean_Base\/MapServer\/tile\/{z}\/{y}\/{x}', { maxZoom: 13, opacity: 0.35 }).addTo(MAPA);
+  const cores = { at: '#a49809', nt: '#1305b5', ig: '#8a2b6e' };
+  lista.forEach(l => {
+    const cor = filtro !== 'todas' ? cores[filtro] : cores[l.ep[0]];
+    const m = L.circleMarker([l.lat, l.lng], { radius: 7, color: '#fff', weight: 2, fillColor: cor, fillOpacity: 0.95 }).addTo(MAPA);
+    m.bindTooltip(l.n, { direction: 'top', offset: [0, -6] });
+    m.on('click', () => mostrarLugar(l, false));
+    l._m = m;
+  });
+  const leg = L.control({ position: 'bottomleft' });
+  leg.onAdd = () => { const d = L.DomUtil.create('div', 'mapa-legenda'); d.innerHTML = Object.keys(EPOCAS).map(k => `<span><i style="background:${cores[k]}"></i>${EPOCAS[k]}</span>`).join(''); return d; };
+  leg.addTo(MAPA);
+  setTimeout(() => MAPA && MAPA.invalidateSize(), 200);
+};
+
+function mostrarLugar(l, voar) {
+  if (!l) return;
+  const box = $('#mInfo'); if (!box) return;
+  box.innerHTML = `<div class="eyebrow">${l.ep.map(e => EPOCAS[e]).join(' · ')}</div>
+    <h3 class="serif" style="font-size:26px;margin:4px 0 6px">${esc(l.n)}</h3>
+    <p style="margin:0 0 10px;line-height:1.55">${esc(l.d)}</p>
+    <div class="refs-linha">${l.refs.map(([id, lb]) => `<button class="chip gold click" data-act="mRef" data-ref="${esc(id)}">${esc(lb)}</button>`).join(' ')}</div>
+    <div id="mTexto" style="margin-top:8px"></div>
+    <button class="btn sm ia" style="margin-top:10px" data-act="mPerg" data-n="${esc(l.n)}">✦ Saber mais com a IA</button>`;
+  tentar('obterPassagem', l.refs.slice(0, 2).map(r => r[0]).join(';')).then(ps => {
+    const t = $('#mTexto'); if (!t || !ps) return;
+    t.innerHTML = ps.passagens.map(x => `<div class="passagem"><b>${esc(x.label)}</b> ${x.erro ? `<span class="muted">${esc(x.erro)}</span>` : x.versos.map(v => `<sup>${v.v}</sup> ${esc(v.t)}`).join(' ')}</div>`).join('');
+  });
+  if (MAPA && l._m) { if (voar) MAPA.flyTo([l.lat, l.lng], Math.max(MAPA.getZoom(), 10), { duration: 0.6 }); l._m.openTooltip(); }
+  if (voar && window.innerWidth < 900) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
 </script>

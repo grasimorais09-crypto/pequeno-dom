@@ -10,6 +10,7 @@
     "test:e2e": "node tools/build-web.js && node tests/e2e.js && node tests/web_e2e.js"
   },
   "devDependencies": {
-    "playwright": "^1.49.0"
+    "leaflet": "^1.9.4",
+    "playwright": "^1.63.0"
   }
 }
