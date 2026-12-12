@@ -44,9 +44,12 @@ const BH_LIVROS = {
   '1PE':'1_peter','2PE':'2_peter','1JN':'1_john','2JN':'2_john','3JN':'3_john',JUD:'jude',REV:'revelation'
 };
 
+// Comentários em domínio público gerados a partir dos módulos SWORD (CrossWire) e publicados com o próprio app.
+const DADOS_COMENTARIOS_URL = 'https://grasimorais09-crypto.github.io/pequeno-dom/dados/comentarios/';
+
 /** Fontes de cada mestre, na ordem em que são tentadas. */
 function fontesComentario_(mestre, code, cap) {
-  const f = [];
+  const f = [{ url: DADOS_COMENTARIOS_URL + mestre + '/' + code + '.json', tipo: 'pequenodom', cod: 'UTF-8' }];
   if (mestre === 'wesley' && BH_LIVROS[code]) f.push({ url: 'https://biblehub.com/commentaries/wes/' + BH_LIVROS[code] + '/' + cap + '.htm', tipo: 'biblehub', cod: 'UTF-8' });
   const st = urlComentario_(mestre, code, cap);
   if (st) f.push({ url: st, tipo: 'sacredtexts', cod: 'ISO-8859-1' });
@@ -87,7 +90,7 @@ function notasDoCapitulo_(mestre, code, cap) {
 /** Tenta as fontes em ordem; devolve {notas, url} da primeira que responder. */
 function notasComFonte_(mestre, code, cap) {
   const cache = CacheService.getScriptCache();
-  const ck = 'nt2:' + mestre + ':' + code + '.' + cap;
+  const ck = 'nt3:' + mestre + ':' + code + '.' + cap;
   const hit = cache.get(ck);
   if (hit) return JSON.parse(hit);
   const fontes = fontesComentario_(mestre, code, cap);
@@ -100,7 +103,22 @@ function notasComFonte_(mestre, code, cap) {
     const cod = r.getResponseCode();
     if (cod === 404) { falhas.push(fo.tipo + ': sem página'); continue; }
     if (cod !== 200) { falhas.push(fo.tipo + ': código ' + cod); continue; }
-    const notas = fo.tipo === 'biblehub' ? notasBibleHub_(r.getContentText(fo.cod), cap) : notasSacredTexts_(r.getContentText(fo.cod), mestre, cap);
+    let notas;
+    if (fo.tipo === 'pequenodom') {
+      let j = null;
+      try { j = JSON.parse(r.getContentText('UTF-8')); } catch (e) { falhas.push(fo.tipo + ': arquivo inválido'); continue; }
+      notas = Object.assign({}, (j && j.c && j.c[String(cap)]) || {});
+      // Spurgeon (Treasury of David): uma introdução longa por salmo; guardamos um trecho que cabe no cartão
+      if (mestre === 'spurgeon') Object.keys(notas).forEach(function (k) { notas[k] = trechoComentario_(notas[k], 1100); });
+      // o arquivo existe: o que não está nele não está em nenhuma outra fonte; não perde tempo com sites bloqueados
+      const pagina = 'https://www.crosswire.org/sword/modules/ModInfo.jsp?modName=' + (mestre === 'spurgeon' ? 'TDavid' : 'Wesley');
+      const pronto = { notas: notas, url: Object.keys(notas).length ? pagina : '' };
+      const js = JSON.stringify(pronto);
+      if (js.length < 95000) cache.put(ck, js, 21600);
+      return pronto;
+    } else {
+      notas = fo.tipo === 'biblehub' ? notasBibleHub_(r.getContentText(fo.cod), cap) : notasSacredTexts_(r.getContentText(fo.cod), mestre, cap);
+    }
     Object.keys(notas).forEach(function (k) { notas[k] = notas[k].trim(); if (!notas[k]) delete notas[k]; });
     if (!Object.keys(notas).length) { falhas.push(fo.tipo + ': página sem notas reconhecidas'); continue; }
     const out = { notas: notas, url: fo.url };
@@ -108,9 +126,18 @@ function notasComFonte_(mestre, code, cap) {
     if (json.length < 95000) cache.put(ck, json, 21600);
     return out;
   }
-  if (falhas.length && falhas.every(function (f) { return /sem página|sem notas/.test(f); })) return { notas: {}, url: '' };
+  if (falhas.length && falhas.every(function (f) { return /sem página|sem notas|arquivo inválido/.test(f); })) return { notas: {}, url: '' };
   if (!falhas.length) return { notas: {}, url: '' };
   throw new Error('A fonte dos comentários não respondeu agora (' + falhas.join('; ') + ').');
+}
+
+/** Corta um texto longo no fim de uma frase, perto do limite. */
+function trechoComentario_(t, limite) {
+  t = String(t || '').trim();
+  if (t.length <= limite) return t;
+  const corte = t.slice(0, limite);
+  const fim = Math.max(corte.lastIndexOf('. '), corte.lastIndexOf('; '), corte.lastIndexOf('? '), corte.lastIndexOf('! '));
+  return (fim > limite * 0.5 ? corte.slice(0, fim + 1) : corte.replace(/\s+\S*$/, '')) + ' […]';
 }
 
 /** sacred-texts: o texto vem logo depois dos marcadores de versículo ("joh 3:16"). */
