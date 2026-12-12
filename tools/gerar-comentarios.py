@@ -113,11 +113,18 @@ def gerar(pasta, nomes, obra, saida, cache):
                     if not t or t == anterior:  # notas "ligadas" a vários versículos aparecem repetidas
                         continue
                     anterior = t
-                    out.setdefault(str(c), {})[str(v)] = t[:6000]
+                    out.setdefault(str(c), {})[str(v)] = t
                     total += 1
             if out:
                 with open(os.path.join(saida, pasta, USFM[i] + '.json'), 'w', encoding='utf-8') as f:
                     json.dump({'obra': obra, 'fonte': 'CrossWire SWORD: ' + nome, 'c': out}, f, ensure_ascii=False, separators=(',', ':'))
+        amostra = os.path.join(saida, pasta, 'PSA.json')
+        if os.path.exists(amostra):
+            j = json.load(open(amostra, encoding='utf-8'))
+            c23 = j['c'].get('23', {})
+            print('  amostra Sl 23 -> versículos com nota:', list(c23.keys()))
+            for k in list(c23.keys())[:2]:
+                print('   [%s] %d chars: %s' % (k, len(c23[k]), c23[k][:1500]))
         print('  %s: %d notas' % (pasta, total))
         if total:
             return True
