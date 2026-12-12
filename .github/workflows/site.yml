@@ -4,7 +4,7 @@ name: Publicar site
 on:
   push:
     branches: [main]
-    paths: ['apps-script/**', 'web/**', 'tools/build-web.js', '.github/workflows/site.yml']
+    paths: ['apps-script/**', 'web/**', 'tools/build-web.js', 'tools/gerar-comentarios.py', '.github/workflows/site.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,6 +20,15 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: node tools/build-web.js
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - uses: actions/cache@v4
+        with: { path: .cache-sword, key: sword-modulos-v1 }
+      - name: Comentários clássicos (Wesley, Spurgeon)
+        run: |
+          pip install pysword==0.2.8 || pip install pysword
+          python3 tools/gerar-comentarios.py dist/dados/comentarios .cache-sword
+          ls -la dist/dados/comentarios/*/ | head -20
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with: { path: dist }

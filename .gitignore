@@ -5,3 +5,4 @@ tests/out/
 .clasp.json
 *.log
 .DS_Store
+.cache-sword/
