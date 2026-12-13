@@ -178,7 +178,7 @@ const sh2 = G.criarCompartilhamento('testemunhos',tt.ID,{dias:0,duracao:'5'}); a
 const sh3 = G.criarCompartilhamento('colecoes',col,{dias:1});
 assert.throws(()=>G.criarCompartilhamento('projetos',pj,{}),/não pode/);
 // projeto público lendo o mesmo banco
-const W2ctx = W.ctx; const vm=require('vm'); vm.runInContext(require('fs').readFileSync(require('path').join(__dirname,'../apps-script-publico/Publico.gs'),'utf8').replace(/const DATABASE_ID/,'var DATABASE_ID_PUB').replace(/DATABASE_ID\)/g,'DATABASE_ID_PUB)').replace('function doGet','function doGetPublico'), W2ctx);
+const W2ctx = W.ctx; const vm=require('vm'); vm.runInContext(require('fs').readFileSync(require('path').join(__dirname,'../apps-script-publico/Publico.gs'),'utf8').replace(/const DATABASE_ID/,'var DATABASE_ID_PUB').replace(/DATABASE_ID\)/g,'DATABASE_ID_PUB)').replace('function doGet','function doGetPublico').replace('const CORES_GRIFO_ =','var CORES_GRIFO_PUB_ ='), W2ctx);
 const tok = sh2.link.split('c=')[1];
 let pubd = W2ctx.buscarCompartilhado_(tok); assert.equal(pubd.titulo,'Minha cura'); assert(pubd.blocos.some(b=>b.texto==='Roteiro curto'));
 const colTok = sh3.link.split('c=')[1]; const cold = W2ctx.buscarCompartilhado_(colTok); assert(cold.blocos.some(b=>b.tipo==='versiculo')); assert(cold.atribuicao.includes('Biblica'));
@@ -212,4 +212,10 @@ const p = G.getPainel(); assert(p.diario.length>0); assert(p.versiculo.label); a
 const bs = G.getBootstrap(); assert.equal(bs.livros.length,66); assert(bs.ia.ativa);
 const cf = G.getConfiguracoes(); assert(cf._backup.ultimo);
 ok('painel inicial, bootstrap e configurações');
+// formatação leve: marcas ficam fora dos resumos e viram HTML seguro na página pública
+{ const t=G.trechosMarcados_('Deus é **fiel** e =={verde}bom== *sempre* __hoje__ 5 * 3');
+  assert.deepEqual(JSON.parse(JSON.stringify(t.map(x=>[x.t,x.b,x.i,x.u,x.h]))),[['Deus é ',false,false,false,''],['fiel',true,false,false,''],[' e ',false,false,false,''],['bom',false,false,false,'verde'],[' ',false,false,false,''],['sempre',false,true,false,''],[' ',false,false,false,''],['hoje',false,false,true,''],[' 5 ',false,false,false,'']].concat([['* 3',false,false,false,'']]).reduce((a,x)=>{ const l=a[a.length-1]; if(l&&l[1]===x[1]&&l[2]===x[2]&&l[3]===x[3]&&l[4]===x[4]) l[0]+=x[0]; else a.push(x); return a; },[]));
+  assert.equal(G.textoSemMarcas_('=={amarelo}**Graça**== sobre graça'),'Graça sobre graça');
+  assert.equal(G.resumo_('**Fé** que =={rosa}move== montanhas',80),'Fé que move montanhas');
+  assert.equal(W2ctx.formatar_('<b>x</b> **sim** =={azul}a=='),'&lt;b&gt;x&lt;/b&gt; <b>sim</b> <mark style="background:#b3e5fc;color:#1b1b1b;border-radius:3px">a</mark>'); }
 console.log('\nBACKEND: TODOS OS TESTES PASSARAM');

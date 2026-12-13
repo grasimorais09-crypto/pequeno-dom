@@ -57,3 +57,44 @@ function buscarCompartilhado_(token) {
   }
   return null;
 }
+
+// Formatação do texto (mesmas marcas do app): **negrito** *itálico* __sublinhado__ =={amarelo}grifo==
+const CORES_GRIFO_ = { amarelo: '#fff176', verde: '#b9f6ca', rosa: '#f8bbd0', azul: '#b3e5fc', laranja: '#ffcc80' };
+function trechosMarcados_(linha) {
+  linha = String(linha || '');
+  const toks = [];
+  const re = /(=={(?:amarelo|verde|rosa|azul|laranja)}|==|\*\*|__|\*)/g;
+  let ult = 0, m;
+  while ((m = re.exec(linha))) { if (m.index > ult) toks.push({ t: linha.slice(ult, m.index) }); toks.push({ m: m[1] }); ult = re.lastIndex; }
+  if (ult < linha.length) toks.push({ t: linha.slice(ult) });
+  const tipo = function (x) { return x.indexOf('==') === 0 ? 'h' : x === '**' ? 'b' : x === '__' ? 'u' : 'i'; };
+  const cont = { h: 0, b: 0, u: 0, i: 0 };
+  toks.forEach(function (k) { if (k.m) cont[tipo(k.m)]++; });
+  Object.keys(cont).forEach(function (ty) { if (cont[ty] % 2) { for (let j = toks.length - 1; j >= 0; j--) if (toks[j].m && tipo(toks[j].m) === ty) { toks[j] = { t: toks[j].m }; break; } } });
+  const st = { b: false, i: false, u: false, h: '' }, out = [];
+  toks.forEach(function (k) {
+    if (k.m) {
+      const ty = tipo(k.m);
+      { if (ty === 'h') st.h = st.h ? '' : ((k.m.match(/{(\w+)}/) || [0, 'amarelo'])[1]); else st[ty] = !st[ty]; return; }
+    }
+    if (!k.t) return;
+    const ant = out[out.length - 1];
+    if (ant && ant.b === st.b && ant.i === st.i && ant.u === st.u && ant.h === st.h) ant.t += k.t;
+    else out.push({ t: k.t, b: st.b, i: st.i, u: st.u, h: st.h });
+  });
+  return out;
+}
+function escHtml_(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+/** HTML seguro de um texto com marcas (usado na página pública). */
+function formatar_(texto) {
+  return String(texto || '').split('\n').map(function (l) {
+    return trechosMarcados_(l).map(function (x) {
+      let h = escHtml_(x.t);
+      if (x.u) h = '<u>' + h + '</u>';
+      if (x.i) h = '<i>' + h + '</i>';
+      if (x.b) h = '<b>' + h + '</b>';
+      if (x.h) h = '<mark style="background:' + (CORES_GRIFO_[x.h] || '#fff176') + ';color:#1b1b1b;border-radius:3px">' + h + '</mark>';
+      return h;
+    }).join('');
+  }).join('\n');
+}

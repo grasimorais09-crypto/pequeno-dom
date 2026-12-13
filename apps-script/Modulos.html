@@ -63,7 +63,7 @@ const MOD = {
 function campoHtml(c, valor) {
   const v = valor == null ? '' : valor;
   let input;
-  if (c.t === 'textarea') input = `<textarea name="${esc(c.k)}" class="${c.big ? 'big' : ''}" ${c.req ? 'required' : ''} placeholder="${esc(c.ph || '')}">${esc(v)}</textarea>`;
+  if (c.t === 'textarea') input = `<textarea name="${esc(c.k)}" class="rico ${c.big ? 'big' : ''}" ${c.req ? 'required' : ''} placeholder="${esc(c.ph || '')}">${esc(v)}</textarea>`;
   else if (c.t === 'select') input = `<select name="${esc(c.k)}"><option value="">—</option>${c.o.map(o => `<option ${String(v) === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}${v && c.o.indexOf(v) === -1 ? `<option selected>${esc(v)}</option>` : ''}</select>`;
   else if (c.t === 'refs') input = campoRefs(c.k, v);
   else if (c.t === 'number') input = `<input name="${esc(c.k)}" type="number" min="0" max="100" value="${esc(v)}">`;
@@ -221,7 +221,7 @@ function dialogoProjeto(proj) {
   proj = proj || {};
   openModal(`<h2>${proj.ID ? 'Editar projeto' : 'Novo projeto de escrita'}</h2><form id="pjForm"><div class="formgrid">
     <div class="field full"><label>Título *</label><input name="Título" required value="${esc(proj['Título'] || '')}" placeholder="Ex.: Entre o Medo e a Fé" autofocus></div>
-    <div class="field full"><label>Descrição / propósito</label><textarea name="Descrição">${esc(proj['Descrição'] || '')}</textarea></div>
+    <div class="field full"><label>Descrição / propósito</label><textarea name="Descrição" class="rico">${esc(proj['Descrição'] || '')}</textarea></div>
     <div class="field"><label>Situação</label><select name="Situação">${['Em andamento','Em revisão','Concluído','Pausado'].map(o => `<option ${proj['Situação'] === o ? 'selected' : ''}>${o}</option>`).join('')}</select></div></div>
     <div class="actions">${proj.ID ? '<button type="button" class="btn danger" data-act="pjDel">Mover para a lixeira</button>' : ''}<span class="spacer"></span><button type="button" class="btn ghost" data-act="fecharModal">Cancelar</button><button class="btn" id="pjSalvar">Salvar</button></div></form>`);
   $('#pjForm').onsubmit = async ev => {
@@ -286,7 +286,7 @@ async function editorCapitulo(p, tok) {
     <div class="editor"><div class="panel"><form id="capForm">
       <div class="formgrid cap-head"><div class="field"><label>Título do capítulo *</label><input name="Título" required value="${esc(cap['Título'] || '')}" placeholder="Ex.: Quando o medo bateu à porta"></div>
       <div class="field"><label>Situação</label><select name="Situação">${['Rascunho','Em revisão','Pronto'].map(o => `<option ${cap['Situação'] === o ? 'selected' : ''}>${o}</option>`).join('')}</select></div></div>
-      <div class="field" style="margin-top:12px"><textarea name="Conteúdo" class="escrita" placeholder="Escreva aqui...">${esc(cap['Conteúdo'] || '')}</textarea></div>
+      <div class="field" style="margin-top:12px"><textarea name="Conteúdo" class="rico escrita" placeholder="Escreva aqui...">${esc(cap['Conteúdo'] || '')}</textarea></div>
       <div class="contador" id="contador"></div></form></div>
     <div class="lateral"><div class="panel"><div class="btnrow" style="flex-direction:column;align-items:stretch">
       <button class="btn block" data-act="salvarCap">Salvar <span class="small" style="opacity:.7">Ctrl+S</span></button>
@@ -356,13 +356,13 @@ async function editorTestemunho(p, tok) {
   <div class="editor"><div>
     <div class="panel"><form id="tForm"><div class="formgrid">
       <div class="field full"><label>Título *</label><input name="Título" required value="${esc(t['Título'] || '')}" placeholder="Ex.: Como Deus me sustentou no medo"></div>
-      <div class="field full"><label>Resumo</label><textarea name="Resumo">${esc(t.Resumo || '')}</textarea></div>
+      <div class="field full"><label>Resumo</label><textarea name="Resumo" class="rico">${esc(t.Resumo || '')}</textarea></div>
       <div class="field full"><label>Referências bíblicas</label>${campoRefs('Referências', t['Referências'])}</div>
       <div class="field full"><label>Etiquetas</label><input name="Tags" value="${esc(t.Tags || '')}"></div></div></form></div>
     <div class="panel"><div class="panelhead"><h3>Experiências</h3><div class="btnrow"><button class="btn sm ghost" data-act="ordenarExp">Ordenar por data</button><button class="btn sm sec" data-act="addExp">＋ Experiência</button></div></div><div id="exps"></div></div>
     <div class="panel"><div class="panelhead"><h3>Roteiros</h3><span class="muted small" id="rotInfo"></span></div>
       <div class="tabs">${DURACOES.map(d => `<button class="${d === dur ? 'on' : ''}" data-act="durTab" data-d="${d}">${d} min</button>`).join('')}</div>
-      <textarea id="rotTxt" class="big" placeholder="Escreva o roteiro ou gere um esboço com a IA a partir das experiências."></textarea>
+      <textarea id="rotTxt" class="rico big" placeholder="Escreva o roteiro ou gere um esboço com a IA a partir das experiências."></textarea>
       <div class="btnrow" style="margin-top:10px"><button class="btn ia" data-act="iaEsboco">✦ Gerar esboço para <span id="durLbl">${dur}</span> min</button>${p.id ? '<button class="btn sec" data-act="expRot">Exportar roteiro</button><button class="btn sec" data-act="compRot">Compartilhar roteiro</button>' : ''}</div></div>
   </div>
   <div class="lateral"><div class="panel"><div class="btnrow" style="flex-direction:column;align-items:stretch">
@@ -380,7 +380,7 @@ async function editorTestemunho(p, tok) {
     $('#exps').innerHTML = exps.length ? exps.map((e, i) => `<div class="exp"><div class="formgrid">
       <div class="field"><label>Data</label><input type="date" data-e="${i}" data-k="data" value="${esc(e.data || '')}"></div>
       <div class="field"><label>O que aconteceu</label><input data-e="${i}" data-k="titulo" value="${esc(e.titulo || '')}"></div>
-      <div class="field full"><label>Detalhes</label><textarea data-e="${i}" data-k="descricao">${esc(e.descricao || '')}</textarea></div>
+      <div class="field full"><label>Detalhes</label><textarea class="rico" data-e="${i}" data-k="descricao">${esc(e.descricao || '')}</textarea></div>
       <div class="field full"><label>Passagens ligadas a este momento</label><input data-e="${i}" data-k="referencias" value="${esc(e.referencias || '')}" placeholder="Ex.: Sl 23:4"></div></div>
       <div class="btnrow" style="justify-content:flex-end"><button class="btn sm ghost" data-act="rmExp" data-i="${i}">Remover</button></div></div>`).join('') : '<div class="empty">Acrescente os acontecimentos da sua história. Eles alimentam os roteiros.</div>';
     $$('[data-e]').forEach(inp => inp.addEventListener('input', () => { exps[inp.dataset.e][inp.dataset.k] = inp.value; S.dirty = true; }));

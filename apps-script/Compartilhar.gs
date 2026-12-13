@@ -180,7 +180,7 @@ function gerarArquivo_(titulo, partes, formato, livro) {
         String(b.texto || '').split('\n').forEach(function (linha) {
           const h = linha.match(/^(#{1,3})\s+(.*)$/);
           if (h) body.appendParagraph(h[2]).setHeading(h[1].length === 1 ? DocumentApp.ParagraphHeading.HEADING2 : DocumentApp.ParagraphHeading.HEADING3);
-          else body.appendParagraph(linha).setHeading(DocumentApp.ParagraphHeading.NORMAL);
+          else paragrafoFormatado_(body, linha);
         });
       }
     });
@@ -210,4 +210,23 @@ function gerarArquivo_(titulo, partes, formato, livro) {
   }
   const f = pasta.createFile(blob);
   return { ok: true, url: f.getUrl(), nome: f.getName(), formato: formato.toUpperCase(), docUrl: doc.getUrl() };
+}
+
+/** Escreve uma linha no Documento aplicando negrito, itálico, sublinhado e grifo. */
+function paragrafoFormatado_(body, linha) {
+  const trechos = trechosMarcados_(linha);
+  const par = body.appendParagraph(trechos.map(function (x) { return x.t; }).join('')).setHeading(DocumentApp.ParagraphHeading.NORMAL);
+  const tx = par.editAsText();
+  let pos = 0;
+  trechos.forEach(function (x) {
+    const fim = pos + x.t.length - 1;
+    if (x.t.length) {
+      if (x.b) tx.setBold(pos, fim, true);
+      if (x.i) tx.setItalic(pos, fim, true);
+      if (x.u) tx.setUnderline(pos, fim, true);
+      if (x.h) tx.setBackgroundColor(pos, fim, CORES_GRIFO_[x.h] || '#fff176');
+    }
+    pos = fim + 1;
+  });
+  return par;
 }

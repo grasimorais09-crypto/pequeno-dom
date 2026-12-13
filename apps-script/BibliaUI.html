@@ -155,7 +155,7 @@ function barraVerso() {
     const v0 = vs().sort((a, b) => a - b)[0];
     const atual = marca(v0, 'anotacao');
     openModal(`<h2>Anotação · ${esc(refs.map(r => r.label).join('; '))}</h2>
-      <textarea id="nTxt" class="big" style="min-height:180px" autofocus placeholder="O que Deus está falando ao seu coração por meio deste texto?">${esc(atual ? atual.anotacao : '')}</textarea>
+      <textarea id="nTxt" class="rico big" style="min-height:180px" autofocus placeholder="O que Deus está falando ao seu coração por meio deste texto?">${esc(atual ? atual.anotacao : '')}</textarea>
       ${vs().length > 1 ? '<p class="muted small">A anotação ficará ligada ao primeiro versículo selecionado.</p>' : ''}
       <div class="actions">${atual ? '<button class="btn danger" data-act="nDel">Remover</button>' : ''}<span class="spacer"></span><button class="btn ghost" data-act="fecharModal">Cancelar</button><button class="btn" data-act="nOk">Salvar anotação</button></div>`);
     act('nOk', async bb => {
@@ -221,7 +221,7 @@ async function bibliaMarcadas(tok) {
 async function bibliaAnotacoes(tok) {
   const ms = await api('listarMarcacoes', { tipo: 'anotacao' });
   if (!vivo(tok)) return;
-  $('#bCorpo').innerHTML = ms.length ? `<div class="panel">${ms.map(m => `<div class="linha" style="align-items:flex-start"><span>✐</span><div class="grow"><strong style="cursor:pointer" data-act="aAbrir" data-r="${esc(m.refId)}">${esc(m.ref)}</strong><p class="serif" style="margin:4px 0;white-space:pre-wrap">${esc(m.anotacao)}</p><span class="muted small">${esc(fmtDataHora(m.atualizadoEm))}</span></div>
+  $('#bCorpo').innerHTML = ms.length ? `<div class="panel">${ms.map(m => `<div class="linha" style="align-items:flex-start"><span>✐</span><div class="grow"><strong style="cursor:pointer" data-act="aAbrir" data-r="${esc(m.refId)}">${esc(m.ref)}</strong><p class="serif" style="margin:4px 0">${ricoHtml(m.anotacao)}</p><span class="muted small">${esc(fmtDataHora(m.atualizadoEm))}</span></div>
     <button class="btn sm ghost" data-act="verRef" data-ref="${esc(m.refId)}">Texto</button></div>`).join('')}</div>` : '<div class="empty">Selecione um versículo durante a leitura e toque em "Anotar".</div>';
   act('aAbrir', el => go('biblia', { ref: el.dataset.r }));
 }

@@ -46,7 +46,7 @@ let chamadasApi = 0, semPreflight = true;
   await pg.fill('#aSenha', 'senhaForte123'); await pg.fill('#aSenha2', 'senhaForte123'); await pg.click('#aOk'); await pg.waitForTimeout(1200);
   const titulo = await pg.textContent('#pageTitle');
   await pg.click('[data-page="diario"]'); await pg.waitForTimeout(500); await pg.click('[data-act="novoReg"]'); await pg.waitForTimeout(300);
-  await pg.fill('[name="Título"]', 'Pelo site'); await pg.fill('[name="Conteúdo"]', 'Anotação feita pelo app instalado.'); await pg.click('[data-act="salvarReg"]'); await pg.waitForTimeout(800);
+  await pg.fill('[name="Título"]', 'Pelo site'); await pg.evaluate(([s,t])=>{const e=document.querySelector(s); e.value=t; e.dispatchEvent(new Event('input',{bubbles:true}));},['[name="Conteúdo"]','Anotação feita pelo app instalado.']); await pg.click('[data-act="salvarReg"]'); await pg.waitForTimeout(800);
   const salvos = W.ctx.rpc(W.ctx.entrar('grasiele@exemplo.com', 'senhaForte123', false).token, 'listarRegistros', ['diario', {}]);
   await pg.screenshot({ path: path.join(OUT, 'web_desktop.png') });
   await ctx.close();

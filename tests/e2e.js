@@ -98,7 +98,7 @@ const calls = [];
   // Diário
   await click('[data-page="diario"]'); await shot('03_diario_vazio');
   await click('[data-act="novoReg"]');
-  await pg.fill('[name="Título"]','Noite de medo'); await pg.fill('[name="Conteúdo"]','Hoje senti muito medo do futuro, mais eu orei e encontrei paz na presença de Deus.');
+  await pg.fill('[name="Título"]','Noite de medo'); await pg.evaluate(([s,t])=>{const e=document.querySelector(s); e.value=t; e.dispatchEvent(new Event('input',{bubbles:true}));},['[name="Conteúdo"]','Hoje senti muito medo do futuro, mais eu orei e encontrei paz na presença de Deus.']);
   await click('[data-act="iaReg"][data-t="classificar"]'); await wait(500); await shot('04_ia_classificar');
   await click('[data-act="iaOk"]'); await wait(400);
   step('após aprovar IA → categoria='+await pg.inputValue('[name="Categoria"]')+' tags='+await pg.inputValue('[name="Tags"]')+' refs='+await pg.inputValue('[name="Referências"]'));
@@ -107,9 +107,24 @@ const calls = [];
   await click('[data-act="iaReg"][data-t="revisarTexto"]'); await wait(500); await shot('05_ia_revisar');
   await click('[data-act="iaOk"]'); await wait(300); await click('[data-act="salvarReg"]'); await wait(500);
   await click('[data-act="verReg"]'); await wait(400); await click('[data-act="vver"]'); await wait(400); await shot('06_versoes'); await click('[data-act="fecharModal"]');
+  // editor com marca-texto e negrito
+  await click('[data-act="voltarLista"]'); await click('[data-act="novoReg"]'); await wait(300);
+  await pg.fill('[name="Título"]','Texto grifado');
+  await pg.click('.rico-ed'); await pg.keyboard.type('Deus é fiel em todo tempo');
+  await pg.keyboard.press('Enter'); await pg.keyboard.type('Segunda linha');
+  await pg.evaluate(()=>{ const ed=document.querySelector('.rico-ed'); const t=ed.querySelector('div').firstChild; const r=document.createRange(); r.setStart(t,7); r.setEnd(t,11); const s=getSelection(); s.removeAllRanges(); s.addRange(r); });
+  await click('.rico-barra [data-cmd="bold"]');
+  await pg.evaluate(()=>{ const ed=document.querySelector('.rico-ed'); const w=document.createTreeWalker(ed,NodeFilter.SHOW_TEXT); let n,alvo; while((n=w.nextNode())) if(n.nodeValue.includes('todo tempo')) alvo=n; const i=alvo.nodeValue.indexOf('todo tempo'); const r=document.createRange(); r.setStart(alvo,i); r.setEnd(alvo,i+10); const s=getSelection(); s.removeAllRanges(); s.addRange(r); });
+  await click('.rico-barra [data-grifo="verde"]');
+  const marcado = await pg.inputValue('[name="Conteúdo"]'); step('texto com marcas: '+JSON.stringify(marcado));
+  if (marcado !== 'Deus é **fiel** em =={verde}todo tempo==\nSegunda linha') throw new Error('serialização do editor: '+marcado);
+  await shot('05b_editor_rico');
+  await click('[data-act="salvarReg"]'); await wait(600);
+  await pg.evaluate(()=>{ S.dirty=false; go('diario'); }); await wait(500); await pg.locator('.item', { hasText: 'Texto grifado' }).first().click(); await wait(700);
+  step('reaberto: negrito='+await pg.locator('.rico-ed b').count()+' grifo='+await pg.locator('.rico-ed mark[data-cor="verde"]').count()+' valor='+JSON.stringify(await pg.inputValue('[name="Conteúdo"]')));
   // segunda anotação + conexões IA
   await click('[data-act="voltarLista"]'); await click('[data-act="novoReg"]');
-  await pg.fill('[name="Conteúdo"]','Gratidão: Deus me deu coragem diante do medo no trabalho.'); await pg.selectOption('[name="Categoria"]','Gratidão');
+  await pg.evaluate(([s,t])=>{const e=document.querySelector(s); e.value=t; e.dispatchEvent(new Event('input',{bubbles:true}));},['[name="Conteúdo"]','Gratidão: Deus me deu coragem diante do medo no trabalho.']); await pg.selectOption('[name="Categoria"]','Gratidão');
   await click('[data-act="salvarReg"]'); await wait(600);
   await pg.evaluate(()=>api('atualizarIndiceSemantico'));
   await wait(300);
@@ -126,7 +141,7 @@ const calls = [];
   await click('[data-act="vFav"]'); await wait(500);
   await click('.verso[data-v="16"]'); await click('.verso[data-v="17"]');
   await click('[data-act="vCor"][data-c="amarelo"]'); await wait(500);
-  await click('.verso[data-v="5"]'); await click('[data-act="vNota"]'); await pg.fill('#nTxt','Nascer de novo: recomeço com Deus.'); await click('[data-act="nOk"]'); await wait(500);
+  await click('.verso[data-v="5"]'); await click('[data-act="vNota"]'); await pg.evaluate(([s,t])=>{const e=document.querySelector(s); e.value=t; e.dispatchEvent(new Event('input',{bubbles:true}));},['#nTxt','Nascer de novo: recomeço com Deus.']); await click('[data-act="nOk"]'); await wait(500);
   await click('.verso[data-v="16"]'); await click('[data-act="vCol"]'); await wait(300); await pg.fill('#cNova','Amor de Deus'); await click('[data-act="cCriar"]'); await wait(400);
   await click('.verso[data-v="16"]'); await click('[data-act="vIA"]'); await wait(800); await shot('11_ia_explicar'); await click('[data-act="fecharModal"]');
   await click('.verso[data-v="17"]'); await click('[data-act="vMestres"]'); await wait(800); await shot('11b_mestres_biblia'); await click('[data-act="mxNova"]'); await wait(500); await pg.fill('#qForm [name="Autor"]','Billy Graham'); await pg.fill('#qForm [name="Texto"]','Citação de teste cadastrada.'); await pg.fill('#qForm [name="Fonte"]','Livro de teste, p. 10'); await click('#qOk'); await wait(500);
@@ -218,7 +233,7 @@ const calls = [];
   await pg.evaluate(()=>go('escritos')); await wait(500); await click('.item'); await wait(600); await click('[data-act="abrirCap"]'); await wait(600); await shot('33_mobile_capitulo');
   await click('#temaBtn'); await pg.evaluate(()=>go('agenda')); await wait(600); await shot('34_mobile_agenda');
   // Saída com alterações não salvas
-  await pg.evaluate(()=>go('diario',{novo:1})); await wait(400); await pg.fill('[name="Conteúdo"]','rascunho'); await pg.evaluate(()=>{ go('inicio'); }); await wait(300);
+  await pg.evaluate(()=>go('diario',{novo:1})); await wait(400); await pg.evaluate(([s,t])=>{const e=document.querySelector(s); e.value=t; e.dispatchEvent(new Event('input',{bubbles:true}));},['[name="Conteúdo"]','rascunho']); await pg.evaluate(()=>{ go('inicio'); }); await wait(300);
   step('aviso de não salvo aberto: '+await pg.isVisible('#confirmModal.open'));
   await click('#cNo');
   // usuários: criar membro, sair, primeiro acesso

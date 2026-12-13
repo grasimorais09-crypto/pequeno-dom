@@ -34,7 +34,7 @@
         <? if (b.tipo === 'meta') { ?><p class="meta"><?= b.texto ?></p>
         <? } else if (b.tipo === 'subtitulo') { ?><h2><?= b.texto ?></h2>
         <? } else if (b.tipo === 'versiculo') { ?><div class="vers"><b><?= b.ref ?></b><?= b.texto ?></div>
-        <? } else { ?><p class="texto"><?= b.texto ?></p><? } ?>
+        <? } else { ?><p class="texto"><?!= formatar_(b.texto) ?></p><? } ?>
       <? }); ?>
       <div class="rodape">
         <? if (dados.atribuicao) { ?><div><?= dados.atribuicao ?></div><? } ?>

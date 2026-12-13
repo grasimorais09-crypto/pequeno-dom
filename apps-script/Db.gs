@@ -622,7 +622,41 @@ function tokens_(q) {
   return norm_(q || '').split(/[^a-z0-9]+/).filter(function (x) { return x.length >= 2; });
 }
 
+/**
+ * Texto com formatação leve (mesmas marcas da tela):
+ *   **negrito**  *itálico*  __sublinhado__  =={amarelo}grifado==
+ * Divide uma linha em trechos {t, b, i, u, h}; marca sem par fica como texto.
+ */
+const CORES_GRIFO_ = { amarelo: '#fff176', verde: '#b9f6ca', rosa: '#f8bbd0', azul: '#b3e5fc', laranja: '#ffcc80' };
+function trechosMarcados_(linha) {
+  linha = String(linha || '');
+  const toks = [];
+  const re = /(=={(?:amarelo|verde|rosa|azul|laranja)}|==|\*\*|__|\*)/g;
+  let ult = 0, m;
+  while ((m = re.exec(linha))) { if (m.index > ult) toks.push({ t: linha.slice(ult, m.index) }); toks.push({ m: m[1] }); ult = re.lastIndex; }
+  if (ult < linha.length) toks.push({ t: linha.slice(ult) });
+  const tipo = function (x) { return x.indexOf('==') === 0 ? 'h' : x === '**' ? 'b' : x === '__' ? 'u' : 'i'; };
+  const cont = { h: 0, b: 0, u: 0, i: 0 };
+  toks.forEach(function (k) { if (k.m) cont[tipo(k.m)]++; });
+  Object.keys(cont).forEach(function (ty) { if (cont[ty] % 2) { for (let j = toks.length - 1; j >= 0; j--) if (toks[j].m && tipo(toks[j].m) === ty) { toks[j] = { t: toks[j].m }; break; } } });
+  const st = { b: false, i: false, u: false, h: '' }, out = [];
+  toks.forEach(function (k) {
+    if (k.m) {
+      const ty = tipo(k.m);
+      { if (ty === 'h') st.h = st.h ? '' : ((k.m.match(/{(\w+)}/) || [0, 'amarelo'])[1]); else st[ty] = !st[ty]; return; }
+    }
+    if (!k.t) return;
+    const ant = out[out.length - 1];
+    if (ant && ant.b === st.b && ant.i === st.i && ant.u === st.u && ant.h === st.h) ant.t += k.t;
+    else out.push({ t: k.t, b: st.b, i: st.i, u: st.u, h: st.h });
+  });
+  return out;
+}
+function textoSemMarcas_(s) {
+  return String(s || '').split('\n').map(function (l) { return trechosMarcados_(l).map(function (x) { return x.t; }).join(''); }).join('\n');
+}
+
 function resumo_(s, n) {
-  s = String(s || '').replace(/\s+/g, ' ').trim();
+  s = textoSemMarcas_(s).replace(/\s+/g, ' ').trim();
   return s.length > n ? s.slice(0, n - 1) + '…' : s;
 }

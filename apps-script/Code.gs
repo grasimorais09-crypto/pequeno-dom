@@ -17,7 +17,7 @@
  */
 
 const APP_NAME = 'Pequeno Dom';
-const APP_VERSION = '1.3';
+const APP_VERSION = '1.4';
 const SHEET_NAME = 'Pequeno Dom - Dados';
 
 // Planilha de dados oficial.
