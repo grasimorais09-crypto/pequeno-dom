@@ -166,6 +166,9 @@ const calls = [];
   await pg.fill('[name="Título"]','Estudo dentro da pasta'); await pg.evaluate(()=>{ const e=document.querySelector('[name="Conteúdo"]'); e.value='Texto **importante** do estudo'; e.dispatchEvent(new Event('input',{bubbles:true})); });
   await click('[data-act="salvarReg"]'); await wait(900); await click('[data-act="voltarLista"]'); await wait(1000);
   step('lista da pasta: '+await pg.locator('#lista .item').count()+' itens · título='+(await txt('#pageTitle'))); await shot('11i_pasta');
+  await click('[data-act="pastaTrazer"]'); await wait(900); await pg.fill('#tBusca','Isaías'); await wait(1300);
+  step('trazer: encontrados='+await pg.locator('#tLista .trazer-item').count()+' marcados='+await pg.locator('#tLista input:checked').count()+' botão='+(await txt('#tMover'))); await shot('11i2_trazer');
+  await click('#tMover'); await wait(1300); step('depois de mover: '+await pg.locator('#lista .item').count()+' itens na pasta');
   await click('[data-act="pastaVoltar"]'); await wait(1000);
   step('pastas na tela: '+await pg.locator('.pastas-grid .pasta').count()+' · contagem='+(await txt('.pastas-grid .pasta .muted'))); await shot('11j_pastas');
   // Profetas

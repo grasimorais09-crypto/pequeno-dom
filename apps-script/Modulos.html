@@ -863,7 +863,7 @@ async function desenharPastas(atual, tok) {
       <button class="voltar" data-act="pastaVoltar">‹ Todas as pastas</button>
       <div class="pasta-titulo"><span class="pasta-ic">${pasta ? '📁' : '🗂'}</span><div><h3>${esc(pasta ? pasta.nome : 'Sem pasta')}</h3>
         ${pasta && pasta.descricao ? `<p class="muted small">${esc(pasta.descricao)}</p>` : ''}</div>
-        ${pasta ? `<div class="btnrow" style="margin-left:auto"><button class="btn sm sec" data-act="pastaEditar" data-id="${esc(pasta.id)}">Renomear</button>
+        ${pasta ? `<div class="btnrow" style="margin-left:auto"><button class="btn sm" data-act="pastaTrazer" data-id="${esc(pasta.id)}">＋ Trazer estudos para esta pasta</button><button class="btn sm sec" data-act="pastaEditar" data-id="${esc(pasta.id)}">Renomear</button>
           <button class="btn sm danger" data-act="pastaExcluir" data-id="${esc(pasta.id)}">Excluir pasta</button></div>` : ''}</div></div>`;
   } else {
     box.innerHTML = `<div class="panelhead" style="margin:4px 0 10px"><h3 style="margin:0">Pastas</h3><button class="btn sm" data-act="pastaNova">＋ Nova pasta</button></div>
@@ -877,6 +877,7 @@ async function desenharPastas(atual, tok) {
       <div style="height:14px"></div>`;
   }
   act('pastaVoltar', () => go('estudos'));
+  act('pastaTrazer', el => dialogoTrazerEstudos(PASTAS.find(x => x.id === el.dataset.id)));
   act('pastaAbrir', el => go('estudos', { pasta: el.dataset.id }));
   act('pastaNova', () => dialogoPasta(null, nova => go('estudos', { pasta: nova.id })));
   act('pastaEditar', el => dialogoPasta(PASTAS.find(x => x.id === el.dataset.id), () => go('estudos', { pasta: el.dataset.id })));
@@ -926,5 +927,43 @@ function ligarSeletorPasta(form) {
       sel.value = nova.id; anterior = nova.id; S.dirty = true;
     });
   });
+}
+
+/** Procura estudos (pelo nome da pasta, de início) e move os marcados para a pasta, todos de uma vez. */
+function dialogoTrazerEstudos(pasta) {
+  openModal(`<h2>Trazer estudos para "${esc(pasta.nome)}"</h2>
+    <p class="muted small" style="margin-top:-4px">Já procurei pelo nome da pasta. Confira os marcados, mude a busca se quiser e toque em Mover.</p>
+    <div class="field"><input id="tBusca" value="${esc(pasta.nome)}" placeholder="Procurar estudos (título, tema, texto...)" autofocus></div>
+    <div class="btnrow" style="margin:8px 0"><button class="btn sm sec" id="tTodos">Marcar todos</button><button class="btn sm sec" id="tNenhum">Desmarcar todos</button></div>
+    <div id="tLista" class="trazer-lista"><div class="loading"><span class="spinner"></span></div></div>
+    <div class="btnrow" style="margin-top:14px;justify-content:flex-end"><button class="btn sec" data-act="fecharModal">Cancelar</button><button class="btn" id="tMover" disabled>Mover</button></div>`, { tamanho: 'grande' });
+  let itens = [];
+  const atualizaBotao = () => { const n = $$('#tLista input:checked').length; $('#tMover').disabled = !n; $('#tMover').textContent = n ? `Mover ${n} estudo(s) para esta pasta` : 'Mover'; };
+  const nomePasta = id => { const x = PASTAS.find(y => y.id === String(id)); return x ? x.nome : ''; };
+  const buscar = async () => {
+    const q = $('#tBusca').value.trim();
+    $('#tLista').innerHTML = '<div class="loading"><span class="spinner"></span></div>';
+    const r = await tentar('listarRegistros', 'estudos', q ? { q: q } : {});
+    if (!r || !$('#tLista')) return;
+    itens = r.itens;
+    $('#tLista').innerHTML = itens.length ? itens.map(x => {
+      const ja = String(x.PastaId || '') === pasta.id, outra = !ja && nomePasta(x.PastaId);
+      return `<label class="trazer-item ${ja ? 'ja' : ''}"><input type="checkbox" value="${esc(x.ID)}" ${ja ? 'disabled' : 'checked'}>
+        <div class="grow"><b>${esc(x._titulo)}</b><div class="muted small">${esc([x.Tipo, x.Tema].filter(Boolean).join(' · '))}${ja ? ' · já está nesta pasta' : outra ? ' · hoje em "' + esc(outra) + '"' : ''}</div></div></label>`;
+    }).join('') : '<p class="muted">Nenhum estudo encontrado com essa busca.</p>';
+    $$('#tLista input').forEach(i => i.onchange = atualizaBotao);
+    atualizaBotao();
+  };
+  $('#tBusca').addEventListener('input', debounce(buscar, 350));
+  $('#tTodos').onclick = () => { $$('#tLista input:not(:disabled)').forEach(i => i.checked = true); atualizaBotao(); };
+  $('#tNenhum').onclick = () => { $$('#tLista input').forEach(i => i.checked = false); atualizaBotao(); };
+  $('#tMover').onclick = async () => {
+    const ids = $$('#tLista input:checked').map(i => i.value);
+    const r = await ocupado($('#tMover'), tentar('moverEstudosParaPasta', ids, pasta.id), 'Movendo...');
+    if (!r) return;
+    closeModal(); toast(`${r.movidos} estudo(s) movido(s) para "${pasta.nome}".`);
+    go('estudos', { pasta: pasta.id });
+  };
+  buscar();
 }
 </script>

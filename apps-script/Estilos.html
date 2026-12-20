@@ -142,6 +142,11 @@
   .cores-pasta{display:flex;gap:8px;flex-wrap:wrap}
   .cor-pasta{width:30px;height:30px;border-radius:50%;border:3px solid transparent;cursor:pointer;box-shadow:0 0 0 1px var(--line)}
   .cor-pasta.on{border-color:var(--surface);box-shadow:0 0 0 2px var(--ink)}
+  .trazer-lista{max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:12px}
+  .trazer-item{display:flex;gap:12px;align-items:flex-start;padding:10px 14px;border-bottom:1px solid var(--line);cursor:pointer}
+  .trazer-item:last-child{border-bottom:none}
+  .trazer-item input{width:auto;margin-top:4px}
+  .trazer-item.ja{opacity:.55;cursor:default}
   .mx-en-rot{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
   .mx-en-txt{margin:0;font-size:14px;line-height:1.55;color:var(--muted);font-style:italic}
   .citacao{margin:0;font-family:var(--serif);font-size:19px;line-height:1.5;color:var(--ink)}
