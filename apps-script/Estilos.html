@@ -131,6 +131,17 @@
   .rico-ed [style*="background-color"]{color:#1b1b1b;border-radius:3px}
   textarea.rico-oculto{position:absolute!important;opacity:0;pointer-events:none;height:1px!important;min-height:0!important;width:1px;padding:0;border:0;bottom:0;left:0}
   @media (max-width:700px){.rico-ed.escrita{padding:14px;font-size:16px}.rico-rot{display:none}}
+  .pastas-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:10px}
+  .pasta{display:flex;align-items:center;gap:12px;padding:14px 16px;border:1px solid var(--line);border-left:5px solid var(--pc);border-radius:14px;background:var(--surface);cursor:pointer;transition:transform .15s,box-shadow .15s}
+  .pasta:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(8,6,83,.08)}
+  .pasta.nova{border-style:dashed;border-left-style:dashed;border-left-color:var(--line);opacity:.85}
+  .pasta-ic{font-size:24px;line-height:1}
+  .pasta-topo{margin-bottom:12px}
+  .pasta-titulo{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:14px 16px;border:1px solid var(--line);border-left:5px solid var(--pc);border-radius:14px;background:var(--surface)}
+  .pasta-titulo h3{margin:0;font-family:var(--serif);font-size:24px}
+  .cores-pasta{display:flex;gap:8px;flex-wrap:wrap}
+  .cor-pasta{width:30px;height:30px;border-radius:50%;border:3px solid transparent;cursor:pointer;box-shadow:0 0 0 1px var(--line)}
+  .cor-pasta.on{border-color:var(--surface);box-shadow:0 0 0 2px var(--ink)}
   .mx-en-rot{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
   .mx-en-txt{margin:0;font-size:14px;line-height:1.55;color:var(--muted);font-style:italic}
   .citacao{margin:0;font-family:var(--serif);font-size:19px;line-height:1.5;color:var(--ink)}

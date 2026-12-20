@@ -21,7 +21,7 @@ let CTX_ = null; // { usuario: {id, nome, email, perfil} } durante uma chamada a
 // Só a administradora
 const SO_ADMIN_ = /^(salvarConfiguracoes|getConfiguracoes|salvarChave\w*|removerChave\w*|escolherVersao\w*|listarVersoesYouVersion|importarBiblia\w*|diagnostico\w*|ativar\w*|fazerBackup|testarBackup|restaurarBackup|inspecionarBackup|listarBackups|listarUsuarios|salvarUsuario|gerarCodigoAcesso|enviarCodigoPorEmail|listarCompartilhamentos|revogarCompartilhamento|setupApp|getDatabaseInfo)$/;
 // Ações que gravam (bloqueadas para o perfil Leitor)
-const ESCRITA_ = /^(salvar(?!MeuPerfil)\w*|excluir\w*|restaurar\w*|criar\w*|remover\w*|reordenar\w*|marcar\w*|saveAgendaEvent|deleteAgendaEvent|iaSugerir|iaDecidir|atualizarIndice\w*|exportar\w*|revogar\w*)$/;
+const ESCRITA_ = /^(salvar(?!MeuPerfil)\w*|excluir\w*|restaurar\w*|criar\w*|remover\w*|reordenar\w*|mover\w*|marcar\w*|saveAgendaEvent|deleteAgendaEvent|iaSugerir|iaDecidir|atualizarIndice\w*|exportar\w*|revogar\w*)$/;
 
 function exigirSessao_() {
   if (!CTX_ || !CTX_.usuario) throw new Error('Acesso não autorizado. Entre novamente no Pequeno Dom.');

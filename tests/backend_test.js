@@ -29,7 +29,7 @@ const { G } = comoAdmin(W);
 const ok = (m)=>console.log('  ✓ '+m);
 
 // 1. setup
-const s = G.setupApp(); assert.equal(s.schema,4);
+const s = G.setupApp(); assert.equal(s.schema,5);
 assert(G.db_().getSheetByName('vinculos') && G.db_().getSheetByName('ia_sugestoes'));
 ok('setup cria as abas');
 
@@ -218,4 +218,15 @@ ok('painel inicial, bootstrap e configurações');
   assert.equal(G.textoSemMarcas_('=={amarelo}**Graça**== sobre graça'),'Graça sobre graça');
   assert.equal(G.resumo_('**Fé** que =={rosa}move== montanhas',80),'Fé que move montanhas');
   assert.equal(W2ctx.formatar_('<b>x</b> **sim** =={azul}a=='),'&lt;b&gt;x&lt;/b&gt; <b>sim</b> <mark style="background:#b3e5fc;color:#1b1b1b;border-radius:3px">a</mark>'); }
+// pastas de estudos
+{ const pa=G.salvarRegistro('pastas',{Nome:'Estudos da Grasiele',Cor:'#1305b5'}).registro; const pb=G.salvarRegistro('pastas',{Nome:'Estudos do Pedro'}).registro;
+  const e1=G.salvarRegistro('estudos',{Título:'Graça',PastaId:pa.ID}).registro; const e2=G.salvarRegistro('estudos',{Título:'Fé',PastaId:pa.ID}).registro; const e3=G.salvarRegistro('estudos',{Título:'Avulso'}).registro;
+  let lp=G.listarPastas(); const ga=lp.pastas.find(x=>x.id===String(pa.ID)); assert.equal(ga.total,2); assert.equal(lp.pastas.find(x=>x.id===String(pb.ID)).total,0);
+  assert.deepEqual(G.listarRegistros('estudos',{PastaId:pa.ID}).itens.map(x=>x['Título']).sort(),['Fé','Graça']);
+  assert(G.listarRegistros('estudos',{PastaId:'__sem'}).itens.some(x=>x['Título']==='Avulso'));
+  assert.equal(G.moverEstudosParaPasta([e3.ID],pb.ID).movidos,1); assert.equal(G.listarPastas().pastas.find(x=>x.id===String(pb.ID)).total,1);
+  assert.throws(()=>G.moverEstudosParaPasta([e3.ID],'nao-existe'),/Pasta não encontrada/);
+  G.excluirRegistro('pastas',pa.ID); lp=G.listarPastas(); assert(!lp.pastas.some(x=>x.id===String(pa.ID)));
+  const sem=G.listarRegistros('estudos',{PastaId:'__sem'}).itens.map(x=>x['Título']); assert(sem.includes('Graça') && sem.includes('Fé'),'estudos da pasta excluída ficam em Sem pasta');
+  G.restaurarRegistro('pastas',pa.ID); assert.equal(G.listarPastas().pastas.find(x=>x.id===String(pa.ID)).total,2); }
 console.log('\nBACKEND: TODOS OS TESTES PASSARAM');

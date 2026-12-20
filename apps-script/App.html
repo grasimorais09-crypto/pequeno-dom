@@ -174,8 +174,8 @@ const palavras = t => (String(t || '').trim().match(/\S+/g) || []).length;
 
 /* ======================= COMPONENTES COMPARTILHADOS ======================= */
 
-const ROTULOS = { citacoes: 'Citação', diario: 'Diário', estudos: 'Estudo', biblioteca: 'Biblioteca', escritos: 'Capítulo', testemunhos: 'Testemunho', colecoes: 'Coleção', projetos: 'Projeto', marcacoes: 'Anotação bíblica', versiculo: 'Versículo' };
-const ICONES = { citacoes: '❝', diario: '♡', estudos: '✧', biblioteca: '▣', escritos: '✎', testemunhos: '☼', colecoes: '❖', projetos: '▤', marcacoes: '✐', versiculo: '✦' };
+const ROTULOS = { citacoes: 'Citação', diario: 'Diário', estudos: 'Estudo', biblioteca: 'Biblioteca', escritos: 'Capítulo', testemunhos: 'Testemunho', colecoes: 'Coleção', pastas: 'Pasta de estudos', projetos: 'Projeto', marcacoes: 'Anotação bíblica', versiculo: 'Versículo' };
+const ICONES = { citacoes: '❝', diario: '♡', estudos: '✧', biblioteca: '▣', escritos: '✎', testemunhos: '☼', colecoes: '❖', pastas: '📁', projetos: '▤', marcacoes: '✐', versiculo: '✦' };
 
 /** Abre qualquer registro pelo tipo/id. */
 function abrirRegistro(tipo, id, extra) {
@@ -183,6 +183,7 @@ function abrirRegistro(tipo, id, extra) {
   if (tipo === 'versiculo') return go('biblia', { ref: id });
   if (tipo === 'marcacoes') return go('biblia', { aba: 'anotacoes' });
   if (tipo === 'colecoes') return go('biblia', { aba: 'colecoes', colecao: id });
+  if (tipo === 'pastas') return go('estudos', { pasta: id });
   if (tipo === 'escritos') return go('escritos', { capitulo: id, projeto: extra.projetoId });
   if (tipo === 'projetos') return go('escritos', { projeto: id });
   if (tipo === 'citacoes') return editarCitacao(id);

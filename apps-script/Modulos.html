@@ -29,6 +29,7 @@ const MOD = {
     novo: 'Novo estudo', rotulo: 'estudo', vazio: 'Organize estudos por livros, personagens, temas, passagens, contextos históricos e pregações.',
     campos: [
       { k: 'Título', l: 'Título do estudo', t: 'text', full: 1, req: 1 },
+      { k: 'PastaId', l: 'Pasta', t: 'pasta' },
       { k: 'Tipo', l: 'Tipo', t: 'select', o: CATS.estudos },
       { k: 'Andamento', l: 'Andamento', t: 'select', o: ['Em andamento','Concluído','Pausado'] },
       { k: 'Tema', l: 'Tema / personagem / livro', t: 'text', full: 1 },
@@ -65,6 +66,7 @@ function campoHtml(c, valor) {
   let input;
   if (c.t === 'textarea') input = `<textarea name="${esc(c.k)}" class="rico ${c.big ? 'big' : ''}" ${c.req ? 'required' : ''} placeholder="${esc(c.ph || '')}">${esc(v)}</textarea>`;
   else if (c.t === 'select') input = `<select name="${esc(c.k)}"><option value="">—</option>${c.o.map(o => `<option ${String(v) === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}${v && c.o.indexOf(v) === -1 ? `<option selected>${esc(v)}</option>` : ''}</select>`;
+  else if (c.t === 'pasta') input = `<select name="${esc(c.k)}" data-pasta-sel><option value="">Sem pasta</option>${PASTAS.map(x => `<option value="${esc(x.id)}" ${String(v) === x.id ? 'selected' : ''}>📁 ${esc(x.nome)}</option>`).join('')}<option value="__nova">＋ Nova pasta...</option></select>`;
   else if (c.t === 'refs') input = campoRefs(c.k, v);
   else if (c.t === 'number') input = `<input name="${esc(c.k)}" type="number" min="0" max="100" value="${esc(v)}">`;
   else input = `<input name="${esc(c.k)}" type="${c.t === 'date' ? 'date' : c.t === 'url' ? 'url' : 'text'}" value="${esc(v)}" ${c.req ? 'required' : ''} placeholder="${esc(c.ph || '')}">`;
@@ -85,27 +87,29 @@ function mesclarLista(atual, novos) {
 async function listaRegistros(m, p, tok) {
   const def = MOD[m];
   const filtros = Object.assign({}, p.filtros || {});
+  if (m === 'estudos' && p.pasta) filtros.PastaId = p.pasta;
   $('#content').innerHTML = `<div class="toolbar"><input class="grow" id="lq" placeholder="Buscar em ${esc(TITULOS[m].toLowerCase())}..." value="${esc(filtros.q || '')}">
     ${def.filtros.map(f => { const c = def.campos.find(x => x.k === f); return `<select data-filtro="${esc(f)}" style="width:auto"><option value="">${esc(c.l)}: todos</option>${c.o.map(o => `<option ${filtros[f] === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`; }).join('')}
     ${filtros.tag ? `<span class="chip click" data-act="limparTag">#${esc(filtros.tag)} ✕</span>` : ''}
-    <button class="btn" data-act="novoReg">＋ ${esc(def.novo)}</button></div>
+    <button class="btn" data-act="novoReg">＋ ${esc(def.novo)}${m === 'estudos' && p.pasta && p.pasta !== '__sem' ? ' nesta pasta' : ''}</button></div>
     ${def.aviso ? `<p class="notice" style="margin-top:-6px">${esc(def.aviso)}</p>` : ''}
-    ${m === 'estudos' ? painelSugestoesEstudo() : ''}
+    ${m === 'estudos' ? '<div id="pastasBox"></div>' + (p.pasta ? '' : painelSugestoesEstudo()) : ''}
     <div id="lista"><div class="loading"><span class="spinner"></span></div></div>`;
-  act('novoReg', () => go(m, { novo: 1 }));
+  act('novoReg', () => go(m, Object.assign({ novo: 1 }, m === 'estudos' && p.pasta && p.pasta !== '__sem' ? { pasta: p.pasta } : {})));
+  if (m === 'estudos') desenharPastas(p.pasta || '', tok);
   act('limparTag', () => { delete filtros.tag; go(m, { filtros }); });
   act('filtrarTag', el => { filtros.tag = el.dataset.tag; go(m, { filtros }); });
   act('abrirReg', el => go(m, { id: el.dataset.id }));
-  if (m === 'estudos') ligarSugestoesEstudo();
+  if (m === 'estudos' && !p.pasta) ligarSugestoesEstudo();
   const recarregar = async () => {
     const t = S.tok;
     const r = await tentar('listarRegistros', m, filtros);
     if (!r || !vivo(t)) return;
-    $('#lista').innerHTML = r.itens.length ? `<p class="muted small">${r.total} ${esc(def.rotulo)}(s)</p><div class="cards">${r.itens.map(x => `
-      <div class="item" data-act="abrirReg" data-id="${esc(x.ID)}"><h4>${esc(x._titulo)}</h4><div class="meta">${esc(def.meta(x))}</div><p>${esc(x[def.resumo] || '')}</p>
+    $('#lista').innerHTML = (m === 'estudos' && !p.pasta ? '<h3 style="margin:18px 0 6px">Todos os estudos</h3>' : '') + (r.itens.length ? `<p class="muted small">${r.total} ${esc(def.rotulo)}(s)</p><div class="cards">${r.itens.map(x => `
+      <div class="item" data-act="abrirReg" data-id="${esc(x.ID)}"><h4>${esc(x._titulo)}</h4><div class="meta">${esc(def.meta(x))}</div><p>${esc(semMarcas(x[def.resumo] || '').replace(/^#{1,4}\s*/gm, ''))}</p>
       ${x.Tags ? `<div style="margin-top:8px">${String(x.Tags).split(',').map(t => t.trim()).filter(Boolean).slice(0, 4).map(t => `<span class="chip click" data-act="filtrarTag" data-tag="${esc(t)}">#${esc(t)}</span>`).join('')}</div>` : ''}
       ${m === 'biblioteca' && x.Progresso ? `<div class="progress" style="margin-top:10px"><div style="width:${Math.min(100, Number(x.Progresso))}%"></div></div>` : ''}</div>`).join('')}</div>`
-      : `<div class="empty">${filtros.q || Object.keys(filtros).some(k => filtros[k]) ? 'Nada encontrado com esses filtros.' : esc(def.vazio)}</div>`;
+      : `<div class="empty">${p.pasta ? 'Esta pasta ainda não tem estudos. Toque em "Novo estudo nesta pasta".' : filtros.q || Object.keys(filtros).some(k => filtros[k]) ? 'Nada encontrado com esses filtros.' : esc(def.vazio)}</div>`);
   };
   $('#lq').addEventListener('input', debounce(() => { filtros.q = $('#lq').value.trim(); recarregar(); }, 350));
   $$('[data-filtro]').forEach(s => s.onchange = () => { filtros[s.dataset.filtro] = s.value; recarregar(); });
@@ -122,6 +126,11 @@ async function editorRegistro(m, p, tok) {
     if (!vivo(tok)) return;
     reg = r.registro; versoes = r.versoes;
   } else if (m === 'diario') reg = { Data: hojeISO() };
+  if (m === 'estudos') {
+    await carregarPastas();
+    if (!vivo(tok)) return;
+    if (!p.id && p.pasta) reg.PastaId = p.pasta;
+  }
   setTitulo(p.id ? reg._titulo : def.novo, TITULOS[m]);
   let origem = 'Edição';
   $('#content').innerHTML = `<button class="voltar" data-act="voltarLista">‹ ${esc(TITULOS[m])}</button>
@@ -142,6 +151,7 @@ async function editorRegistro(m, p, tok) {
   const form = $('#regForm');
   marcarSujo(form);
   ligarRefs(form);
+  ligarSeletorPasta(form);
   const cont = () => { const t = form.querySelector('[name="Conteúdo"]'); if (t) $('#contador').innerHTML = `<span>${palavras(t.value)} palavras</span><span>${t.value.length.toLocaleString('pt-BR')} / 49.000 caracteres</span>`; };
   form.addEventListener('input', cont); cont();
   painelVinculos($('#vincPanel'), m, p.id);
@@ -160,7 +170,7 @@ async function editorRegistro(m, p, tok) {
     else { reg = r.registro; setTitulo(reg._titulo, TITULOS[m]); $('.notice', $('.lateral')) && ($('.lateral .notice').textContent = `Atualizado agora · versão ${reg['Versão'] || ''}`); }
   };
   act('salvarReg', b => salvar(b));
-  act('voltarLista', () => go(m));
+  act('voltarLista', () => go(m, m === 'estudos' && reg.PastaId ? { pasta: reg.PastaId } : {}));
   form.addEventListener('keydown', ev => { if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 's') { ev.preventDefault(); salvar(); } });
   act('delReg', async () => {
     if (!(await confirmar('Mover para a lixeira? Você pode restaurar em Configurações > Lixeira.', { sim: 'Mover para a lixeira' }))) return;
@@ -488,7 +498,7 @@ const TEMAS_ESTUDO = {
 };
 
 function painelSugestoesEstudo() {
-  return `<details class="panel" id="sugEstudo" style="margin-bottom:16px" open>
+  return `<details class="panel" id="sugEstudo" style="margin-bottom:16px">
     <summary style="cursor:pointer;list-style:none"><span class="eyebrow">Sugestões de estudo</span>
       <span class="muted small" style="margin-left:8px">Escolha um tema e a IA monta o estudo completo, com as passagens da sua Bíblia.</span></summary>
     <div class="temas">${Object.keys(TEMAS_ESTUDO).map(g => `<span class="grupo-tema">${esc(g)}</span>` +
@@ -828,5 +838,93 @@ function mostrarLugar(l, voar) {
   });
   if (MAPA && l._m) { if (voar) MAPA.flyTo([l.lat, l.lng], Math.max(MAPA.getZoom(), 10), { duration: 0.6 }); l._m.openTooltip(); }
   if (voar && window.innerWidth < 900) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/* ============================ PASTAS DE ESTUDOS ============================ */
+let PASTAS = [];
+const CORES_PASTA = ['#1305b5', '#a49809', '#8a2b6e', '#0f7b6c', '#c2410c', '#2563eb', '#6b7280'];
+
+async function carregarPastas() {
+  const r = await tentar('listarPastas');
+  if (r) PASTAS = r.pastas;
+  return r;
+}
+
+async function desenharPastas(atual, tok) {
+  const box = $('#pastasBox'); if (!box) return;
+  box.innerHTML = '<div class="loading" style="padding:8px"><span class="spinner"></span></div>';
+  const r = await carregarPastas();
+  if (!r || !vivo(tok) || !$('#pastasBox')) return;
+  const pasta = PASTAS.find(x => x.id === atual);
+  if (atual && atual !== '__sem' && !pasta) { go('estudos'); return; }
+  if (atual) {
+    setTitulo(pasta ? pasta.nome : 'Estudos sem pasta', 'Estudos Bíblicos');
+    box.innerHTML = `<div class="pasta-topo" style="--pc:${esc((pasta && pasta.cor) || '#6b7280')}">
+      <button class="voltar" data-act="pastaVoltar">‹ Todas as pastas</button>
+      <div class="pasta-titulo"><span class="pasta-ic">${pasta ? '📁' : '🗂'}</span><div><h3>${esc(pasta ? pasta.nome : 'Sem pasta')}</h3>
+        ${pasta && pasta.descricao ? `<p class="muted small">${esc(pasta.descricao)}</p>` : ''}</div>
+        ${pasta ? `<div class="btnrow" style="margin-left:auto"><button class="btn sm sec" data-act="pastaEditar" data-id="${esc(pasta.id)}">Renomear</button>
+          <button class="btn sm danger" data-act="pastaExcluir" data-id="${esc(pasta.id)}">Excluir pasta</button></div>` : ''}</div></div>`;
+  } else {
+    box.innerHTML = `<div class="panelhead" style="margin:4px 0 10px"><h3 style="margin:0">Pastas</h3><button class="btn sm" data-act="pastaNova">＋ Nova pasta</button></div>
+      <div class="pastas-grid">
+        ${PASTAS.map(x => `<div class="pasta" data-act="pastaAbrir" data-id="${esc(x.id)}" style="--pc:${esc(x.cor || '#1305b5')}">
+          <span class="pasta-ic">📁</span><div class="grow"><b>${esc(x.nome)}</b><div class="muted small">${x.total} estudo(s)</div></div></div>`).join('')}
+        <div class="pasta sem" data-act="pastaAbrir" data-id="__sem" style="--pc:#9ca3af"><span class="pasta-ic">🗂</span><div class="grow"><b>Sem pasta</b><div class="muted small">${r.semPasta} estudo(s)</div></div></div>
+        <div class="pasta nova" data-act="pastaNova"><span class="pasta-ic">＋</span><div class="grow"><b>Nova pasta</b><div class="muted small">Ex.: estudos de uma pessoa, de um grupo, de uma série</div></div></div>
+      </div>
+      ${PASTAS.length ? '' : '<p class="muted small" style="margin:8px 0 0">Crie pastas para separar os estudos (por exemplo, uma pasta para cada pessoa).</p>'}
+      <div style="height:14px"></div>`;
+  }
+  act('pastaVoltar', () => go('estudos'));
+  act('pastaAbrir', el => go('estudos', { pasta: el.dataset.id }));
+  act('pastaNova', () => dialogoPasta(null, nova => go('estudos', { pasta: nova.id })));
+  act('pastaEditar', el => dialogoPasta(PASTAS.find(x => x.id === el.dataset.id), () => go('estudos', { pasta: el.dataset.id })));
+  act('pastaExcluir', async el => {
+    const x = PASTAS.find(y => y.id === el.dataset.id);
+    if (!(await confirmar(`Excluir a pasta "${x.nome}"? Os ${x.total} estudo(s) dela não serão apagados: eles passam para "Sem pasta". A pasta vai para a lixeira e pode ser restaurada.`, { sim: 'Excluir pasta' }))) return;
+    if (await tentar('excluirRegistro', 'pastas', x.id)) { toast('Pasta excluída. Os estudos continuam em "Sem pasta".'); go('estudos'); }
+  });
+}
+
+/** Criar ou renomear uma pasta. */
+function dialogoPasta(pasta, depois) {
+  const cor0 = (pasta && pasta.cor) || CORES_PASTA[PASTAS.length % CORES_PASTA.length];
+  openModal(`<h2>${pasta ? 'Editar pasta' : 'Nova pasta'}</h2>
+    <div class="field"><label>Nome da pasta *</label><input id="pNome" maxlength="80" value="${esc(pasta ? pasta.nome : '')}" placeholder="Ex.: Estudos da Grasiele" autofocus></div>
+    <div class="field" style="margin-top:10px"><label>Descrição (opcional)</label><input id="pDesc" maxlength="200" value="${esc(pasta ? pasta.descricao : '')}" placeholder="Ex.: estudos do grupo de quarta-feira"></div>
+    <div class="field" style="margin-top:10px"><label>Cor</label><div class="cores-pasta">${CORES_PASTA.map(c => `<button type="button" class="cor-pasta ${c === cor0 ? 'on' : ''}" data-cor="${c}" style="background:${c}" title="${c}"></button>`).join('')}</div></div>
+    <div class="btnrow" style="margin-top:16px;justify-content:flex-end"><button class="btn sec" data-act="fecharModal">Cancelar</button><button class="btn" id="pSalvar">${pasta ? 'Salvar' : 'Criar pasta'}</button></div>`);
+  let cor = cor0;
+  $$('.cor-pasta').forEach(b => b.onclick = () => { cor = b.dataset.cor; $$('.cor-pasta').forEach(x => x.classList.toggle('on', x === b)); });
+  const salvar = async () => {
+    const nome = $('#pNome').value.trim();
+    if (!nome) return toast('Dê um nome para a pasta.', 'error');
+    if (PASTAS.some(x => x.id !== (pasta && pasta.id) && norm(x.nome) === norm(nome))) return toast('Já existe uma pasta com esse nome.', 'error');
+    const dados = { Nome: nome, 'Descrição': $('#pDesc').value.trim(), Cor: cor };
+    if (pasta) dados.ID = pasta.id;
+    const r = await ocupado($('#pSalvar'), tentar('salvarRegistro', 'pastas', dados), 'Salvando...');
+    if (!r) return;
+    closeModal();
+    toast(pasta ? 'Pasta atualizada.' : 'Pasta criada.');
+    await carregarPastas();
+    if (depois) depois({ id: String(r.registro.ID), nome: nome });
+  };
+  $('#pSalvar').onclick = salvar;
+  $('#pNome').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); salvar(); } });
+}
+
+/** No editor do estudo: "＋ Nova pasta..." cria a pasta ali mesmo e já seleciona. */
+function ligarSeletorPasta(form) {
+  const sel = form.querySelector('[data-pasta-sel]'); if (!sel) return;
+  let anterior = sel.value;
+  sel.addEventListener('change', () => {
+    if (sel.value !== '__nova') { anterior = sel.value; return; }
+    sel.value = anterior;
+    dialogoPasta(null, nova => {
+      sel.insertBefore(new Option('📁 ' + nova.nome, nova.id), sel.querySelector('option[value="__nova"]'));
+      sel.value = nova.id; anterior = nova.id; S.dirty = true;
+    });
+  });
 }
 </script>

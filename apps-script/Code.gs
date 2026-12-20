@@ -17,21 +17,22 @@
  */
 
 const APP_NAME = 'Pequeno Dom';
-const APP_VERSION = '1.4';
+const APP_VERSION = '1.5';
 const SHEET_NAME = 'Pequeno Dom - Dados';
 
 // Planilha de dados oficial.
 const DATABASE_ID_FIXO = '1gEX3AHaZSkn-leSSWcVpW_WoXKjzA7I1RmgUE4BCG0k';
 
 // Aumente sempre que TABS ganhar abas ou colunas.
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 
 // Colunas novas são sempre acrescentadas AO FINAL de cada aba existente.
 const TABS = {
   agenda: ['ID','Título','Descrição','Início','Fim','Categoria','Local','LembreteMinutos','CalendarEventId','Status','CriadoEm','AtualizadoEm','CriadoPor'],
   diario: ['ID','Data','Título','Categoria','Conteúdo','Tags','CriadoEm','AtualizadoEm','Referências','Versão','ExcluidoEm','CriadoPor','AtualizadoPor'],
   biblia: ['ID','Livro','Capítulo','Versículo','Referência','TipoMarca','Anotação','CriadoEm','Cor','AtualizadoEm','ExcluidoEm'],
-  estudos: ['ID','Título','Tema','Referências','Conteúdo','CriadoEm','AtualizadoEm','Tipo','Tags','Andamento','Versão','ExcluidoEm','CriadoPor','AtualizadoPor'],
+  estudos: ['ID','Título','Tema','Referências','Conteúdo','CriadoEm','AtualizadoEm','Tipo','Tags','Andamento','Versão','ExcluidoEm','CriadoPor','AtualizadoPor','PastaId'],
+  pastas: ['ID','Nome','Descrição','Cor','Ordem','CriadoEm','AtualizadoEm','ExcluidoEm','CriadoPor','AtualizadoPor'],
   biblioteca: ['ID','Título','Autor','Status','Resumo','Notas','CriadoEm','AtualizadoEm','Tipo','Progresso','Link','Citações','Tags','ExcluidoEm','CriadoPor','AtualizadoPor'],
   escritos: ['ID','Projeto','Capítulo','Título','Conteúdo','Versão','AtualizadoEm','ProjetoId','CriadoEm','Situação','ExcluidoEm','CriadoPor','AtualizadoPor'],
   testemunhos: ['ID','Título','DuraçãoMin','Roteiro','Referências','AtualizadoEm','Resumo','Experiências','Roteiros','Tags','CriadoEm','Versão','ExcluidoEm','CriadoPor','AtualizadoPor'],

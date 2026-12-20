@@ -152,11 +152,22 @@ const calls = [];
   await shot('11c_mestres_pt_en');
   // Estudos: sugestões e estudo completo
   await pg.evaluate(()=>{ S.dirty=false; go('estudos'); }); await wait(700);
-  await click('[data-act="temaEst"][data-tema="Graça"]'); step('tema escolhido: '+await pg.inputValue('#temaLivre'));
+  await pg.evaluate(()=>document.querySelector('#sugEstudo').open=true); await click('[data-act="temaEst"][data-tema="Graça"]'); step('tema escolhido: '+await pg.inputValue('#temaLivre'));
   await pg.fill('#temaLivre','O profeta Isaías'); await click('[data-act="montarEstudo"]'); await wait(1500); await shot('11d_estudo_tema');
   step('estudo: seções='+await pg.locator('#modalBox .ia-bloco').count()+' textos bíblicos='+await pg.locator('#modalBox [data-texto-biblico] .passagem').count()+' descartadas='+await pg.locator('#modalBox .aviso').count());
   await click('#modalBox [data-act="verRefInline"]'); await wait(600); step('passagem dentro do estudo: '+await pg.locator('#modalBox [id^="pi-"]').count()+' (modal aberto: '+await pg.isVisible('[data-act="iaOk"]')+')');
   await click('[data-act="iaOk"]'); await wait(1200); step('estudo salvo e aberto: '+(await txt('#pageTitle')));
+  // Pastas de estudos
+  await pg.evaluate(()=>{ S.dirty=false; go('estudos'); }); await wait(900);
+  await click('#pastasBox [data-act="pastaNova"]'); await wait(300); await pg.fill('#pNome','Estudos da Grasiele'); await click('#pSalvar'); await wait(1200);
+  await shot('11i0_pasta_criada'); step('pasta criada e aberta: '+(await txt('#pageTitle')));
+  await click('[data-act="novoReg"]'); await wait(800);
+  step('novo estudo já na pasta: '+await pg.$eval('[name="PastaId"]', s=>s.options[s.selectedIndex].text));
+  await pg.fill('[name="Título"]','Estudo dentro da pasta'); await pg.evaluate(()=>{ const e=document.querySelector('[name="Conteúdo"]'); e.value='Texto **importante** do estudo'; e.dispatchEvent(new Event('input',{bubbles:true})); });
+  await click('[data-act="salvarReg"]'); await wait(900); await click('[data-act="voltarLista"]'); await wait(1000);
+  step('lista da pasta: '+await pg.locator('#lista .item').count()+' itens · título='+(await txt('#pageTitle'))); await shot('11i_pasta');
+  await click('[data-act="pastaVoltar"]'); await wait(1000);
+  step('pastas na tela: '+await pg.locator('.pastas-grid .pasta').count()+' · contagem='+(await txt('.pastas-grid .pasta .muted'))); await shot('11j_pastas');
   // Profetas
   await pg.evaluate(()=>{ S.dirty=false; go('profetas'); }); await wait(700); await shot('11e_profetas');
   step('profetas listados: '+await pg.locator('.profeta').count());

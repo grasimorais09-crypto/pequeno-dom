@@ -25,6 +25,8 @@ const MODULOS = {
                  texto: ['Título','Resumo','Experiências','Roteiros','Referências','Tags'] },
   colecoes:    { aba: 'colecoes', rotulo: 'Coleção', obrig: ['Nome'],
                  texto: ['Nome','Descrição','Referências'] },
+  pastas:      { aba: 'pastas', rotulo: 'Pasta de estudos', obrig: ['Nome'],
+                 texto: ['Nome','Descrição'] },
   citacoes:    { aba: 'citacoes', rotulo: 'Citação', obrig: ['Texto','Autor','Referência'],
                  texto: ['Autor','Texto','Fonte','Referência'] },
   marcacoes:   { aba: 'biblia', rotulo: 'Anotação bíblica', interno: true,
@@ -177,6 +179,9 @@ function listarRegistros(modulo, filtros) {
   const tokens = tokens_(filtros.q);
   const tag = norm_(filtros.tag || '');
 
+  // Estudos por pasta: "__sem" = sem pasta (inclui pastas que foram para a lixeira)
+  let pastasAtivas = null;
+  if (filtros.PastaId === '__sem') pastasAtivas = idsPastasAtivas_();
   let itens = [];
   for (let i = 1; i < t.values.length; i++) {
     const r = rowObj_(t, t.values[i]);
@@ -187,6 +192,10 @@ function listarRegistros(modulo, filtros) {
     ['ProjetoId','Categoria','Tipo','Status','Andamento','Situação','TipoMarca'].forEach(function (k) {
       if (filtros[k] && String(r[k]) !== String(filtros[k])) ok = false;
     });
+    if (ok && filtros.PastaId) {
+      const pid = String(r['PastaId'] || '');
+      ok = filtros.PastaId === '__sem' ? (!pid || !pastasAtivas[pid]) : pid === String(filtros.PastaId);
+    }
     if (ok && tag) ok = String(r['Tags'] || '').split(',').some(function (x) { return norm_(x).trim() === tag; });
     if (ok && tokens.length) {
       const txt = norm_(cfg.texto.map(function (k) { return r[k] || ''; }).join(' '));
@@ -321,6 +330,59 @@ function salvarRegistro(modulo, dados) {
     const out = serializar_(salvo);
     out._titulo = tituloDe_(modulo, salvo);
     return { ok: true, criado: !antigo, registro: out };
+  });
+}
+
+function idsPastasAtivas_() {
+  const t = readTable_(sheet_('pastas'));
+  const ids = {};
+  for (let i = 1; i < t.values.length; i++) {
+    const r = rowObj_(t, t.values[i]);
+    if (r['ID'] && !r['ExcluidoEm']) ids[String(r['ID'])] = true;
+  }
+  return ids;
+}
+
+/** Pastas de estudos com a quantidade de estudos em cada uma (e quantos estão sem pasta). */
+function listarPastas() {
+  exigirSessao_();
+  const tp = readTable_(sheet_('pastas'));
+  const pastas = [];
+  for (let i = 1; i < tp.values.length; i++) {
+    const r = rowObj_(tp, tp.values[i]);
+    if (!r['ID'] || r['ExcluidoEm']) continue;
+    pastas.push({ id: String(r['ID']), nome: String(r['Nome'] || ''), descricao: String(r['Descrição'] || ''), cor: String(r['Cor'] || ''),
+      ordem: Number(r['Ordem']) || 0, total: 0, criadoPor: String(r['CriadoPor'] || '') });
+  }
+  const porId = {};
+  pastas.forEach(function (p) { porId[p.id] = p; });
+  let semPasta = 0, total = 0;
+  const te = readTable_(sheet_('estudos'));
+  for (let i = 1; i < te.values.length; i++) {
+    const r = rowObj_(te, te.values[i]);
+    if (!r['ID'] || r['ExcluidoEm']) continue;
+    total++;
+    const p = porId[String(r['PastaId'] || '')];
+    if (p) p.total++; else semPasta++;
+  }
+  pastas.sort(function (a, b) { return (a.ordem - b.ordem) || a.nome.localeCompare(b.nome, 'pt-BR'); });
+  return { pastas: pastas, semPasta: semPasta, total: total };
+}
+
+/** Move vários estudos para uma pasta ('' = sem pasta). */
+function moverEstudosParaPasta(ids, pastaId) {
+  exigirSessao_();
+  pastaId = String(pastaId || '');
+  if (pastaId && !idsPastasAtivas_()[pastaId]) throw new Error('Pasta não encontrada.');
+  return withLock_(function () {
+    const sh = sheet_('estudos');
+    const t = readTable_(sh);
+    let n = 0;
+    (ids || []).forEach(function (id) {
+      const idx = findRow_(t, id);
+      if (idx > 0) { writeRecord_(sh, t, idx, { 'PastaId': pastaId }); n++; }
+    });
+    return { ok: true, movidos: n };
   });
 }
 
