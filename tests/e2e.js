@@ -11,6 +11,11 @@ function gem(p){
   if (p.includes('Revise o texto')) { const t=p.split('TEXTO:\n')[1].split('\n\nFormato')[0]; return {textoRevisado:t.replace('mais eu','mas eu').replace('fe','fé'),alteracoes:['"mais" → "mas"','acento em "fé"']}; }
   if (p.includes('roteiro de testemunho')) return {roteiro:'## Abertura (1 min)\nBoa noite! Quero contar como Deus me sustentou.\n\n## O medo (2 min)\nEm 2019 recebi uma notícia difícil... [completar: detalhes]\n\n## A virada (2 min)\nFoi quando entendi que não estava só.',secoes:[{titulo:'Abertura',minutos:1}],referencias:['Salmos 23:4']};
   if (p.includes('Traduza fielmente')) return {traducao:'O Senhor é fiel para guardar o seu povo em toda provação, e as suas promessas nunca falham aos que nele confiam.'};
+  if (p.includes('Crie um MAPA MENTAL')) return {titulo:'Neemias',descricao:'A reconstrução dos muros de Jerusalém.',quando:'c. 445 a.C.',referencias:['Neemias 1:1'],filhos:[
+      {titulo:'O chamado em Susã',quando:'c. 445 a.C.',descricao:'Neemias ouve sobre Jerusalém e ora.',referencias:['Neemias 1:4'],filhos:[{titulo:'A oração de Neemias',descricao:'Confissão e pedido.',referencias:['Neemias 1:5-11']},{titulo:'Diante do rei',descricao:'Artaxerxes permite a viagem.',referencias:['Neemias 2:1-8']}]},
+      {titulo:'A reconstrução',quando:'52 dias',descricao:'O povo reconstrói os muros.',referencias:['Neemias 6:15','Livro Falso 9:9'],filhos:[{titulo:'Oposição',descricao:'Sambalate e Tobias.',referencias:['Neemias 4:1-3']}]},
+      {titulo:'A renovação da aliança',quando:'depois dos muros',descricao:'Esdras lê a Lei.',referencias:['Neemias 8:1-3']}]};
+  if (p.includes('Aprofunde o ponto')) return {filhos:[{titulo:'Trabalho e vigilância',descricao:'Com uma mão trabalhavam e com a outra seguravam a arma.',referencias:['Neemias 4:17']},{titulo:'Oração na oposição',descricao:'Neemias ora e coloca guardas.',referencias:['Neemias 4:9']}]};
   if (p.includes('Monte um estudo')) return {titulo:'O profeta Isaías',resumo:'Um estudo sobre a santidade de Deus e o Servo.',contexto:'Isaías profetizou em Judá no século VIII a.C.',
     secoes:[{titulo:'O chamado',explicacao:'Isaías vê a glória de Deus no templo.',pontos:['Santidade','Purificação'],referencias:['Isaías 6:1-8','Livro Falso 2:2']},
       {titulo:'O Servo sofredor',explicacao:'O capítulo 53 descreve o Servo que carrega as dores.',pontos:['Substituição'],referencias:['Isaías 53:4-6','Isaías 53']}],
@@ -171,7 +176,24 @@ const calls = [];
   await click('[data-act="pastaTrazer"]'); await wait(900); await pg.fill('#tBusca','Isaías'); await wait(1300);
   step('trazer: encontrados='+await pg.locator('#tLista .trazer-item').count()+' marcados='+await pg.locator('#tLista input:checked').count()+' botão='+(await txt('#tMover'))); await shot('11i2_trazer');
   await click('#tMover'); await wait(1300); step('depois de mover: '+await pg.locator('#lista .item').count()+' itens na pasta');
-  await click('[data-act="pastaVoltar"]'); await wait(1000);
+  // Mapa mental da pasta
+  await click('[data-act="pastaMapa"]'); await wait(900);
+  step('novo mapa: origem='+await pg.locator('#mmOrigem button.on').textContent()+' foco='+await pg.locator('#mmFoco button.on').textContent());
+  await click('#mmCriar'); await wait(1800);
+  step('prévia do mapa: nós='+await pg.locator('#modalBox .mm-no').count()+' descartadas='+await pg.locator('#modalBox .aviso').count()); await shot('11k_mapa_previa');
+  await click('[data-act="iaOk"]'); await wait(1800);
+  step('mapa salvo: '+(await txt('#pageTitle'))+' nós='+await pg.locator('#mmArea .mm-no').count());
+  await pg.locator('#mmArea .mm-no', { hasText: 'A reconstrução' }).click(); await wait(500);
+  step('abriu ramo: nós='+await pg.locator('#mmArea .mm-no').count()+' painel='+(await txt('#mmArea .mm-info h3')));
+  await pg.locator('#mmArea .mm-no', { hasText: 'Oposição' }).click(); await wait(400);
+  await click('#mmArea [data-mm="aprofundar"]'); await wait(1600);
+  step('aprofundar: sugestões='+await pg.locator('#mmArea .mm-no.sugestao').count()); await shot('11l_mapa_aprofundar');
+  await click('#mmArea [data-mm="manter"]'); await wait(1500);
+  step('manteve: sugestões='+await pg.locator('#mmArea .mm-no.sugestao').count()+' nós='+await pg.locator('#mmArea .mm-no').count());
+  await pg.evaluate(()=>{ S.dirty=false; go('mapas'); }); await wait(1000); step('lista de mapas: '+await pg.locator('#mmLista .pasta').count());
+  await pg.locator('#mmLista .pasta').first().click(); await wait(1500); await click('#mmArea [data-mm="tudo"]'); await wait(500);
+  step('reaberto com tudo aberto: nós='+await pg.locator('#mmArea .mm-no').count()); await shot('11m_mapa_tudo');
+  await pg.evaluate(()=>{ S.dirty=false; go('estudos'); }); await wait(900);
   step('pastas na tela: '+await pg.locator('.pastas-grid .pasta').count()+' · contagem='+(await txt('.pastas-grid .pasta .muted'))); await shot('11j_pastas');
   // Profetas
   await pg.evaluate(()=>{ S.dirty=false; go('profetas'); }); await wait(700); await shot('11e_profetas');
@@ -266,7 +288,7 @@ const calls = [];
   step('membro entrou: '+(await txt('#pageTitle'))+' | rodapé: '+(await txt('.userchip')).replace(/\s+/g,' '));
   await pg.evaluate(()=>go('config')); await wait(600); step('abas de config do membro: '+await pg.locator('#content .tabs button').count());
   await pg.setViewportSize({width:390,height:844});
-  for (const [pgn,par] of [['mapa',{}],['profetas',{}],['profetas',{id:'isaias'}],['inicio',{}],['agenda',{}],['diario',{}],['diario',{novo:1}],['estudos',{}],['biblioteca',{novo:1}],['testemunhos',{novo:1}],['escritos',{}],['assistente',{}],['busca',{q:'medo'}],['config',{}],['biblia',{aba:'progresso'}]]) {
+  for (const [pgn,par] of [['mapas',{}],['mapa',{}],['profetas',{}],['profetas',{id:'isaias'}],['inicio',{}],['agenda',{}],['diario',{}],['diario',{novo:1}],['estudos',{}],['biblioteca',{novo:1}],['testemunhos',{novo:1}],['escritos',{}],['assistente',{}],['busca',{q:'medo'}],['config',{}],['biblia',{aba:'progresso'}]]) {
     await pg.evaluate(([a,b])=>{ S.dirty=false; go(a,b); },[pgn,par]); await wait(700);
     const larg = await pg.evaluate(()=>document.documentElement.scrollWidth);
     if (larg>392) step('ESTOURO no celular: '+pgn+' '+JSON.stringify(par)+' largura='+larg);

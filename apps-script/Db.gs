@@ -27,6 +27,7 @@ const MODULOS = {
                  texto: ['Nome','Descrição','Referências'] },
   pastas:      { aba: 'pastas', rotulo: 'Pasta de estudos', obrig: ['Nome'],
                  texto: ['Nome','Descrição'] },
+  mapas:       { aba: 'mapas', rotulo: 'Mapa mental', obrig: ['Título'], texto: ['Título'] },
   citacoes:    { aba: 'citacoes', rotulo: 'Citação', obrig: ['Texto','Autor','Referência'],
                  texto: ['Autor','Texto','Fonte','Referência'] },
   marcacoes:   { aba: 'biblia', rotulo: 'Anotação bíblica', interno: true,

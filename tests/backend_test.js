@@ -29,7 +29,7 @@ const { G } = comoAdmin(W);
 const ok = (m)=>console.log('  ✓ '+m);
 
 // 1. setup
-const s = G.setupApp(); assert.equal(s.schema,5);
+const s = G.setupApp(); assert.equal(s.schema,6);
 assert(G.db_().getSheetByName('vinculos') && G.db_().getSheetByName('ia_sugestoes'));
 ok('setup cria as abas');
 

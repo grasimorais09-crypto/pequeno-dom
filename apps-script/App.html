@@ -63,8 +63,8 @@ document.addEventListener('click', ev => {
 /* ---------------------------- navegação --------------------------- */
 const PAGES = {};
 const TITULOS = { inicio: '', agenda: 'Minha agenda', biblia: 'Bíblia', diario: 'Meu Diário', estudos: 'Estudos Bíblicos',
-  biblioteca: 'Biblioteca', profetas: 'Os Profetas', mapa: 'Mapa Bíblico', escritos: 'Meus Escritos', testemunhos: 'Testemunhos', assistente: 'Assistente IA', busca: 'Buscar', config: 'Configurações' };
-const EYEBROWS = { inicio: 'Seu espaço de fé', biblia: 'Palavra', estudos: 'Palavra', profetas: 'Palavra', mapa: 'Palavra', diario: 'Minha caminhada', testemunhos: 'Minha caminhada',
+  biblioteca: 'Biblioteca', profetas: 'Os Profetas', mapa: 'Mapa Bíblico', mapas: 'Mapas Mentais', escritos: 'Meus Escritos', testemunhos: 'Testemunhos', assistente: 'Assistente IA', busca: 'Buscar', config: 'Configurações' };
+const EYEBROWS = { inicio: 'Seu espaço de fé', biblia: 'Palavra', estudos: 'Palavra', profetas: 'Palavra', mapa: 'Palavra', mapas: 'Palavra', diario: 'Minha caminhada', testemunhos: 'Minha caminhada',
   escritos: 'Minha caminhada', biblioteca: 'Minha caminhada', agenda: 'Organização', assistente: 'Ferramentas', busca: 'Ferramentas', config: 'Ferramentas' };
 
 async function go(page, params) {
@@ -174,8 +174,8 @@ const palavras = t => (String(t || '').trim().match(/\S+/g) || []).length;
 
 /* ======================= COMPONENTES COMPARTILHADOS ======================= */
 
-const ROTULOS = { citacoes: 'Citação', diario: 'Diário', estudos: 'Estudo', biblioteca: 'Biblioteca', escritos: 'Capítulo', testemunhos: 'Testemunho', colecoes: 'Coleção', pastas: 'Pasta de estudos', projetos: 'Projeto', marcacoes: 'Anotação bíblica', versiculo: 'Versículo' };
-const ICONES = { citacoes: '❝', diario: '♡', estudos: '✧', biblioteca: '▣', escritos: '✎', testemunhos: '☼', colecoes: '❖', pastas: '📁', projetos: '▤', marcacoes: '✐', versiculo: '✦' };
+const ROTULOS = { citacoes: 'Citação', diario: 'Diário', estudos: 'Estudo', biblioteca: 'Biblioteca', escritos: 'Capítulo', testemunhos: 'Testemunho', colecoes: 'Coleção', pastas: 'Pasta de estudos', mapas: 'Mapa mental', projetos: 'Projeto', marcacoes: 'Anotação bíblica', versiculo: 'Versículo' };
+const ICONES = { citacoes: '❝', diario: '♡', estudos: '✧', biblioteca: '▣', escritos: '✎', testemunhos: '☼', colecoes: '❖', pastas: '📁', mapas: '🧠', projetos: '▤', marcacoes: '✐', versiculo: '✦' };
 
 /** Abre qualquer registro pelo tipo/id. */
 function abrirRegistro(tipo, id, extra) {
@@ -184,6 +184,7 @@ function abrirRegistro(tipo, id, extra) {
   if (tipo === 'marcacoes') return go('biblia', { aba: 'anotacoes' });
   if (tipo === 'colecoes') return go('biblia', { aba: 'colecoes', colecao: id });
   if (tipo === 'pastas') return go('estudos', { pasta: id });
+  if (tipo === 'mapas') return go('mapas', { id: id });
   if (tipo === 'escritos') return go('escritos', { capitulo: id, projeto: extra.projetoId });
   if (tipo === 'projetos') return go('escritos', { projeto: id });
   if (tipo === 'citacoes') return editarCitacao(id);
@@ -362,7 +363,7 @@ function dialogoExportar(fn, args) {
 
 const IA_ROTULOS = { classificar: 'Sugerir categoria, etiquetas e referências', conexoes: 'Sugerir conexões', explicar: 'Explicar passagem',
   comparar: 'Comparar passagens', organizarEstudo: 'Organizar estudo', revisarTexto: 'Revisar texto', estruturarLivro: 'Estruturar livro',
-  esbocoTestemunho: 'Esboço de testemunho', planoLeitura: 'Plano de leitura', perguntar: 'Pergunta sobre seus registros', estudoTema: 'Estudo completo', pesquisar: 'Pesquisa com IA' };
+  esbocoTestemunho: 'Esboço de testemunho', planoLeitura: 'Plano de leitura', perguntar: 'Pergunta sobre seus registros', estudoTema: 'Estudo completo', pesquisar: 'Pesquisa com IA', mapaMental: 'Mapa mental', expandirNo: 'Aprofundar ponto do mapa' };
 
 function iaPronta() {
   if (S.boot.ia.ativa) return true;
@@ -393,6 +394,7 @@ async function iaAcao(tipo, entrada, opts) {
     ${r.descartadas && r.descartadas.length ? `<p class="aviso small">Referências sugeridas pela IA que não existem foram descartadas: ${esc(r.descartadas.join('; '))}</p>` : ''}
     <div class="actions"><button class="btn ghost" data-act="iaRej">Rejeitar</button><span class="spacer"></span>
       <button class="btn ghost" data-act="fecharModal">Decidir depois</button>${opts.semAprovar ? '' : `<button class="btn" data-act="iaOk">${esc(opts.rotuloAprovar || IA_APROVAR[tipo] || 'Aprovar')}</button>`}</div>`;
+  if (opts.depoisDeMostrar) { try { opts.depoisDeMostrar(r, box); } catch (e) { console.error(e); } }
   act('iaRej', async () => { await tentar('iaDecidir', sug.id, 'Rejeitada'); closeModal(); toast('Sugestão rejeitada.'); });
   act('iaOk', async b => {
     const sel = $$('[data-sel]:checked', box).map(c => JSON.parse(c.dataset.sel));
@@ -408,7 +410,7 @@ async function iaAcao(tipo, entrada, opts) {
 }
 const IA_APROVAR = { classificar: 'Aplicar selecionados', conexoes: 'Criar conexões selecionadas', revisarTexto: 'Usar texto revisado',
   organizarEstudo: 'Inserir no estudo', esbocoTestemunho: 'Usar este roteiro', explicar: 'Salvar como estudo', comparar: 'Salvar como estudo',
-  planoLeitura: 'Salvar plano como estudo', estruturarLivro: 'Guardar nas notas do projeto', perguntar: 'Marcar como útil', estudoTema: 'Salvar em Estudos', pesquisar: 'Salvar em Estudos' };
+  planoLeitura: 'Salvar plano como estudo', estruturarLivro: 'Guardar nas notas do projeto', perguntar: 'Marcar como útil', estudoTema: 'Salvar em Estudos', pesquisar: 'Salvar em Estudos', mapaMental: 'Salvar mapa mental', expandirNo: 'Manter no mapa' };
 
 const ck = (dado, rotulo, marcado) => `<label class="check"><input type="checkbox" data-sel='${esc(JSON.stringify(dado))}' ${marcado === false ? '' : 'checked'}><span>${rotulo}</span></label>`;
 const blocoIA = (titulo, corpo, tag) => `<div class="ia-bloco"><h4>${esc(titulo)} ${tag || ''}</h4>${corpo}</div>`;
@@ -599,6 +601,8 @@ const refsLista = refs => (refs || []).map(r => `<button class="chip gold click"
 /** Só passagens com versículos mostram o texto (capítulos inteiros ficam como botão). */
 const refsComTexto = refs => (refs || []).filter(r => String(r.id).split('.').length >= 3).slice(0, 4).map(r => r.id).join(';');
 const IA_RENDER = {
+  mapaMental: r => `<div class="mm-prev"></div>`,
+  expandirNo: r => `<ul class="lista-estudo">${r.filhos.map(c => `<li><b>${esc(c.t)}</b>${c.d ? ': ' + esc(c.d) : ''}</li>`).join('')}</ul>`,
   estudoTema: r => `<h3 class="serif" style="font-size:24px;margin:4px 0 6px">${esc(r.titulo)}</h3>${r.resumo ? `<p class="muted">${esc(r.resumo)}</p>` : ''}` +
     (r.contexto ? blocoIA('Contexto', textoParagrafos(r.contexto), '<span class="tag-ia">Informação</span>') : '') +
     r.secoes.map((sc, i) => blocoIA(`${i + 1}. ${sc.titulo}`, textoParagrafos(sc.explicacao) +

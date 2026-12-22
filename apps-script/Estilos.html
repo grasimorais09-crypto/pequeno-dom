@@ -153,6 +153,30 @@
   .trazer-item:last-child{border-bottom:none}
   .trazer-item input{width:auto;margin-top:4px}
   .trazer-item.ja{opacity:.55;cursor:default}
+  .mm-cab{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+  .mm-barra{display:flex;gap:6px;align-items:center;margin-bottom:8px}
+  .mm-corpo{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:14px}
+  .mm.previa .mm-corpo{grid-template-columns:minmax(0,1fr) 260px}
+  .mm-janela{overflow:auto;border:1px solid var(--line);border-radius:18px;background:var(--surface);height:min(70vh,680px);padding:18px;cursor:grab;-webkit-overflow-scrolling:touch}
+  .mm.previa .mm-janela{height:52vh}
+  .mm-janela.arrastando{cursor:grabbing;user-select:none}
+  .mm-tam{position:relative}
+  .mm-palco{position:absolute;left:0;top:0;transform-origin:0 0}
+  .mm-linhas{position:absolute;left:0;top:0;overflow:visible}
+  .mm-linhas path{fill:none;stroke-width:2;opacity:.55}
+  .mm-no{position:absolute;max-width:220px;text-align:left;border:1.5px solid var(--cor);background:color-mix(in srgb,var(--cor) 9%,var(--surface));color:var(--ink);border-radius:14px;padding:8px 12px;font:500 14px/1.35 var(--sans,'DM Sans',sans-serif);cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:6px;box-shadow:0 2px 8px rgba(8,6,83,.06);transition:box-shadow .15s}
+  .mm-no:hover{box-shadow:0 4px 14px rgba(8,6,83,.16)}
+  .mm-no.nivel0{background:var(--cor);color:#fff;font:600 18px/1.25 var(--serif);padding:12px 16px;max-width:230px}
+  .mm-no.nivel1{font-weight:600}
+  .mm-no.sel{outline:3px solid #d9b865;outline-offset:2px}
+  .mm-no.sugestao{border-style:dashed;opacity:.85}
+  .mm-t{flex:1;min-width:0}
+  .mm-q{width:100%;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .mm-no.nivel0 .mm-q{color:rgba(255,255,255,.75)}
+  .mm-seta{font-size:12px;font-weight:700;color:var(--cor);background:color-mix(in srgb,var(--cor) 14%,transparent);border-radius:999px;padding:1px 8px;white-space:nowrap}
+  .mm-no.nivel0 .mm-seta{color:#fff;background:rgba(255,255,255,.2)}
+  .mm-info{align-self:start;max-height:min(70vh,680px);overflow:auto}
+  @media (max-width:900px){.mm-corpo,.mm.previa .mm-corpo{grid-template-columns:minmax(0,1fr)}.mm-janela{height:60vh}.mm-info{max-height:none}}
   .mx-en-rot{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
   .mx-en-txt{margin:0;font-size:14px;line-height:1.55;color:var(--muted);font-style:italic}
   .citacao{margin:0;font-family:var(--serif);font-size:19px;line-height:1.5;color:var(--ink)}

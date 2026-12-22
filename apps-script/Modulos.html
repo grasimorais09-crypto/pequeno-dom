@@ -140,6 +140,7 @@ async function editorRegistro(m, p, tok) {
       <div class="panel"><div class="btnrow" style="flex-direction:column;align-items:stretch">
         <button class="btn block" data-act="salvarReg">Salvar <span class="small" style="opacity:.7">Ctrl+S</span></button>
         ${def.ia.map(t => `<button class="btn block ia" data-act="iaReg" data-t="${t}">✦ ${esc(IA_ROTULOS[t])}</button>`).join('')}
+        ${m === 'estudos' && p.id ? `<button class="btn block ia" data-act="mmDoEstudo">🧠 Mapa mental deste estudo</button>` : ''}
         ${p.id ? `<div class="btnrow" style="justify-content:space-between">
           ${def.compartilhar ? '<button class="btn sm sec" data-act="compReg">Compartilhar</button>' : ''}
           <button class="btn sm sec" data-act="expReg">Exportar</button>
@@ -170,6 +171,7 @@ async function editorRegistro(m, p, tok) {
     else { reg = r.registro; setTitulo(reg._titulo, TITULOS[m]); $('.notice', $('.lateral')) && ($('.lateral .notice').textContent = `Atualizado agora · versão ${reg['Versão'] || ''}`); }
   };
   act('salvarReg', b => salvar(b));
+  act('mmDoEstudo', () => dialogoNovoMapa({ origem: 'estudo', id: p.id, titulo: reg['Título'] }));
   act('voltarLista', () => go(m, m === 'estudos' && reg.PastaId ? { pasta: reg.PastaId } : {}));
   form.addEventListener('keydown', ev => { if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 's') { ev.preventDefault(); salvar(); } });
   act('delReg', async () => {
@@ -909,7 +911,7 @@ async function desenharPastas(atual, tok) {
       <button class="voltar" data-act="pastaVoltar">‹ Todas as pastas</button>
       <div class="pasta-titulo"><span class="pasta-ic">${pasta ? '📁' : '🗂'}</span><div><h3>${esc(pasta ? pasta.nome : 'Sem pasta')}</h3>
         ${pasta && pasta.descricao ? `<p class="muted small">${esc(pasta.descricao)}</p>` : ''}</div>
-        ${pasta ? `<div class="btnrow" style="margin-left:auto"><button class="btn sm" data-act="pastaTrazer" data-id="${esc(pasta.id)}">＋ Trazer estudos para esta pasta</button><button class="btn sm sec" data-act="pastaEditar" data-id="${esc(pasta.id)}">Renomear</button>
+        ${pasta ? `<div class="btnrow" style="margin-left:auto"><button class="btn sm ia" data-act="pastaMapa" data-id="${esc(pasta.id)}">🧠 Mapa mental da pasta</button><button class="btn sm" data-act="pastaTrazer" data-id="${esc(pasta.id)}">＋ Trazer estudos para esta pasta</button><button class="btn sm sec" data-act="pastaEditar" data-id="${esc(pasta.id)}">Renomear</button>
           <button class="btn sm danger" data-act="pastaExcluir" data-id="${esc(pasta.id)}">Excluir pasta</button></div>` : ''}</div></div>`;
   } else {
     box.innerHTML = `<div class="panelhead" style="margin:4px 0 10px"><h3 style="margin:0">Pastas</h3><button class="btn sm" data-act="pastaNova">＋ Nova pasta</button></div>
@@ -923,6 +925,7 @@ async function desenharPastas(atual, tok) {
       <div style="height:14px"></div>`;
   }
   act('pastaVoltar', () => go('estudos'));
+  act('pastaMapa', el => { const x = PASTAS.find(y => y.id === el.dataset.id); dialogoNovoMapa({ origem: 'pasta', id: x.id, titulo: x.nome }); });
   act('pastaTrazer', el => dialogoTrazerEstudos(PASTAS.find(x => x.id === el.dataset.id)));
   act('pastaAbrir', el => go('estudos', { pasta: el.dataset.id }));
   act('pastaNova', () => dialogoPasta(null, nova => go('estudos', { pasta: nova.id })));
@@ -982,7 +985,7 @@ function dialogoTrazerEstudos(pasta) {
     <div class="field"><input id="tBusca" value="${esc(pasta.nome)}" placeholder="Procurar estudos (título, tema, texto...)" autofocus></div>
     <div class="btnrow" style="margin:8px 0"><button class="btn sm sec" id="tTodos">Marcar todos</button><button class="btn sm sec" id="tNenhum">Desmarcar todos</button></div>
     <div id="tLista" class="trazer-lista"><div class="loading"><span class="spinner"></span></div></div>
-    <div class="btnrow" style="margin-top:14px;justify-content:flex-end"><button class="btn sec" data-act="fecharModal">Cancelar</button><button class="btn" id="tMover" disabled>Mover</button></div>`, { tamanho: 'grande' });
+    <div class="btnrow" style="margin-top:14px;justify-content:flex-end"><button class="btn sec" data-act="fecharModal">Cancelar</button><button class="btn" id="tMover" disabled>Mover</button></div>`, { tamanho: 'wide' });
   let itens = [];
   const atualizaBotao = () => { const n = $$('#tLista input:checked').length; $('#tMover').disabled = !n; $('#tMover').textContent = n ? `Mover ${n} estudo(s) para esta pasta` : 'Mover'; };
   const nomePasta = id => { const x = PASTAS.find(y => y.id === String(id)); return x ? x.nome : ''; };
@@ -1011,5 +1014,235 @@ function dialogoTrazerEstudos(pasta) {
     go('estudos', { pasta: pasta.id });
   };
   buscar();
+}
+
+/* =============================== MAPAS MENTAIS =============================== */
+const FOCOS_MAPA = { cronologia: 'Cronologia (linha do tempo)', temas: 'Temas e ideias', personagens: 'Personagens' };
+
+PAGES.mapas = async (p, tok) => {
+  if (p.id) return paginaMapa(p, tok);
+  $('#content').innerHTML = `<div class="panel" style="margin-bottom:16px"><p style="margin:0 0 10px">Um mapa mental organiza um estudo em ramos que você vai abrindo, como no NotebookLM.
+      Escolha um estudo, uma pasta inteira ou um tema, e o tipo de mapa: <b>cronologia</b>, <b>temas</b> ou <b>personagens</b>.</p>
+      <button class="btn ia" data-act="mmNovo">🧠 Criar mapa mental</button></div>
+    <div id="mmLista"><div class="loading"><span class="spinner"></span></div></div>`;
+  act('mmNovo', () => dialogoNovoMapa({}));
+  act('mmAbrir', el => go('mapas', { id: el.dataset.id }));
+  const r = await tentar('listarRegistros', 'mapas', {});
+  if (!vivo(tok) || !$('#mmLista')) return;
+  const itens = r ? r.itens : [];
+  $('#mmLista').innerHTML = itens.length ? `<div class="pastas-grid">${itens.map(x => `<div class="pasta" data-act="mmAbrir" data-id="${esc(x.ID)}" style="--pc:#a49809">
+      <span class="pasta-ic">🧠</span><div class="grow"><b>${esc(x['Título'])}</b><div class="muted small">${esc(FOCOS_MAPA[x.Foco] || '')} · ${esc(fmtData(x.CriadoEm))}</div></div></div>`).join('')}</div>`
+    : '<div class="empty">Nenhum mapa mental ainda. Crie o primeiro a partir de um estudo ou de uma pasta.</div>';
+};
+
+async function dialogoNovoMapa(pre) {
+  pre = pre || {};
+  openModal(`<h2>🧠 Novo mapa mental</h2>
+    <div class="field"><label>A partir de</label><div class="seg" id="mmOrigem">
+      <button type="button" data-o="estudo">Um estudo</button><button type="button" data-o="pasta">Uma pasta</button><button type="button" data-o="tema">Um tema</button></div></div>
+    <div class="field" id="mmCampo" style="margin-top:10px"></div>
+    <div class="field" style="margin-top:10px"><label>Tipo de mapa</label><div class="seg" id="mmFoco">${Object.keys(FOCOS_MAPA).map(k => `<button type="button" data-f="${k}">${esc(FOCOS_MAPA[k])}</button>`).join('')}</div></div>
+    <p class="muted small" style="margin:10px 0 0">A IA lê o seu material e monta os ramos com as passagens bíblicas. Você revisa antes de salvar.</p>
+    <div class="actions"><span class="spacer"></span><button class="btn ghost" data-act="fecharModal">Cancelar</button><button class="btn ia" id="mmCriar">✦ Criar mapa</button></div>`, { tamanho: 'wide' });
+  let origem = pre.origem || 'estudo', foco = pre.foco || 'cronologia';
+  const marcar = () => { $$('#mmOrigem button').forEach(b => b.classList.toggle('on', b.dataset.o === origem)); $$('#mmFoco button').forEach(b => b.classList.toggle('on', b.dataset.f === foco)); };
+  const campo = async () => {
+    marcar();
+    const c = $('#mmCampo');
+    if (origem === 'tema') { c.innerHTML = `<label>Tema</label><input id="mmTema" value="${esc(pre.origem === 'tema' ? pre.titulo || '' : '')}" placeholder="Ex.: Neemias e a reconstrução dos muros">`; return; }
+    c.innerHTML = '<div class="loading"><span class="spinner"></span></div>';
+    if (origem === 'pasta') {
+      await carregarPastas();
+      c.innerHTML = PASTAS.length ? `<label>Pasta</label><select id="mmSel">${PASTAS.map(x => `<option value="${esc(x.id)}" ${pre.origem === 'pasta' && pre.id === x.id ? 'selected' : ''}>📁 ${esc(x.nome)} (${x.total})</option>`).join('')}</select>` : '<p class="muted">Você ainda não tem pastas.</p>';
+    } else {
+      const r = await tentar('listarRegistros', 'estudos', { limite: 400 });
+      const it = r ? r.itens : [];
+      c.innerHTML = it.length ? `<label>Estudo</label><select id="mmSel">${it.map(x => `<option value="${esc(x.ID)}" ${pre.origem === 'estudo' && String(pre.id) === String(x.ID) ? 'selected' : ''}>${esc(x._titulo)}</option>`).join('')}</select>` : '<p class="muted">Você ainda não tem estudos.</p>';
+    }
+  };
+  $$('#mmOrigem button').forEach(b => b.onclick = () => { origem = b.dataset.o; campo(); });
+  $$('#mmFoco button').forEach(b => b.onclick = () => { foco = b.dataset.f; marcar(); });
+  await campo();
+  $('#mmCriar').onclick = () => {
+    const entrada = { origem: origem, foco: foco };
+    let titulo = '';
+    if (origem === 'tema') { entrada.tema = ($('#mmTema').value || '').trim(); titulo = entrada.tema; if (!titulo) return toast('Escreva o tema.', 'error'); }
+    else { const s = $('#mmSel'); if (!s) return toast('Escolha de onde vem o mapa.', 'error'); entrada.id = s.value; titulo = s.options[s.selectedIndex].text.replace(/^📁\s*/, '').replace(/\s\(\d+\)$/, ''); }
+    iaAcao('mapaMental', entrada, {
+      rotuloAprovar: 'Salvar mapa mental',
+      depoisDeMostrar: (r, box) => { const el = box.querySelector('.mm-prev'); if (el) mapaMental(el, r.mapa, { foco: r.foco, previa: true }); },
+      aoAprovar: async r => {
+        const dados = { 'Título': r.mapa.t || titulo, Origem: origem, OrigemId: entrada.id || '', Foco: r.foco, Estrutura: estruturaMapaJson(r.mapa) };
+        const s = await tentar('salvarRegistro', 'mapas', dados);
+        if (s) go('mapas', { id: s.registro.ID });
+      }
+    });
+  };
+}
+
+/** JSON da árvore, encurtando descrições se passar do limite de uma célula da planilha. */
+function estruturaMapaJson(raiz) {
+  let j = JSON.stringify(raiz);
+  for (const lim of [220, 140, 80]) {
+    if (j.length < 47000) break;
+    const corta = n => { if (n.d && n.d.length > lim) n.d = n.d.slice(0, lim - 1) + '…'; (n.f || []).forEach(corta); };
+    corta(raiz); j = JSON.stringify(raiz);
+  }
+  if (j.length >= 49000) throw new Error('O mapa ficou grande demais para salvar. Recolha ou descarte alguns desdobramentos.');
+  return j;
+}
+
+async function paginaMapa(p, tok) {
+  const r = await api('obterRegistro', 'mapas', p.id);
+  if (!vivo(tok)) return;
+  const reg = r.registro;
+  let raiz;
+  try { raiz = JSON.parse(reg.Estrutura); } catch (e) { $('#content').innerHTML = '<div class="empty">Não foi possível ler este mapa.</div>'; return; }
+  setTitulo(reg['Título'], 'Mapas Mentais');
+  $('#content').innerHTML = `<button class="voltar" data-act="nav" data-page="mapas">‹ Mapas mentais</button>
+    <div class="mm-cab"><span class="chip">${esc(FOCOS_MAPA[reg.Foco] || 'Mapa mental')}</span>
+      ${reg.Origem === 'estudo' && reg.OrigemId ? `<button class="btn sm sec" data-act="mmOrigemAbrir">Abrir o estudo</button>` : ''}
+      ${reg.Origem === 'pasta' && reg.OrigemId ? `<button class="btn sm sec" data-act="mmOrigemAbrir">Abrir a pasta</button>` : ''}
+      <span class="spacer"></span><button class="btn sm danger" data-act="mmExcluir">Excluir mapa</button></div>
+    <div id="mmArea"></div>`;
+  act('mmOrigemAbrir', () => reg.Origem === 'pasta' ? go('estudos', { pasta: reg.OrigemId }) : go('estudos', { id: reg.OrigemId }));
+  act('mmExcluir', async () => {
+    if (!(await confirmar('Excluir este mapa mental? Ele vai para a lixeira e pode ser restaurado.', { sim: 'Excluir' }))) return;
+    if (await tentar('excluirRegistro', 'mapas', p.id)) { toast('Mapa excluído.'); go('mapas'); }
+  });
+  const salvar = async () => {
+    const s = await tentar('salvarRegistro', 'mapas', { ID: p.id, Estrutura: estruturaMapaJson(raiz) });
+    if (s) toast('Mapa atualizado.');
+    return !!s;
+  };
+  mapaMental($('#mmArea'), raiz, { foco: reg.Foco, titulo: reg['Título'], origem: reg.Origem, origemId: reg.OrigemId, salvar: salvar });
+}
+
+/**
+ * Desenha um mapa mental interativo: a raiz à esquerda, ramos que se abrem ao tocar.
+ * opts: { foco, previa (sem aprofundar), salvar(), origem, origemId, titulo }
+ */
+function mapaMental(area, raiz, opts) {
+  opts = opts || {};
+  const abertos = new Set([raiz.id]);
+  let selecionado = raiz.id, escala = 1;
+  const pais = {};
+  const indexa = (n, pai) => { pais[n.id] = pai; (n.f || []).forEach(c => indexa(c, n)); };
+  indexa(raiz, null);
+  const achar = (id, n = raiz) => { if (n.id === id) return n; for (const c of (n.f || [])) { const x = achar(id, c); if (x) return x; } return null; };
+  area.innerHTML = `<div class="mm ${opts.previa ? 'previa' : ''}">
+    <div class="mm-barra"><button class="btn sm sec" data-mm="tudo">Abrir tudo</button><button class="btn sm sec" data-mm="fechar">Recolher</button>
+      <span class="spacer"></span><button class="btn sm sec" data-mm="menos" title="Diminuir">−</button><button class="btn sm sec" data-mm="mais" title="Aumentar">+</button></div>
+    <div class="mm-corpo"><div class="mm-janela"><div class="mm-tam"><div class="mm-palco"><svg class="mm-linhas"></svg></div></div></div>
+      <aside class="mm-info panel"></aside></div></div>`;
+  const janela = area.querySelector('.mm-janela'), palco = area.querySelector('.mm-palco'), svg = area.querySelector('.mm-linhas'), tam = area.querySelector('.mm-tam'), info = area.querySelector('.mm-info');
+  const CORES = ['#080653', '#1305b5', '#a49809', '#8a2b6e', '#0f7b6c', '#c2410c'];
+  const COL = 270, GAP = 12;
+
+  function desenha() {
+    palco.querySelectorAll('.mm-no').forEach(e => e.remove());
+    const nos = [];
+    const cria = (n, nivel, ordem) => {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'mm-no nivel' + Math.min(nivel, 3) + (n.id === selecionado ? ' sel' : '') + (n.s ? ' sugestao' : '');
+      el.style.setProperty('--cor', CORES[nivel === 0 ? 0 : 1 + ((ordem.ramo || 0) % (CORES.length - 1))]);
+      const temFilhos = n.f && n.f.length;
+      el.innerHTML = `${n.q ? `<span class="mm-q">${esc(n.q)}</span>` : ''}<span class="mm-t">${opts.foco === 'cronologia' && nivel === 1 ? (ordem.i + 1) + '. ' : ''}${esc(n.t)}</span>${temFilhos ? `<span class="mm-seta">${abertos.has(n.id) ? '‹' : n.f.length + ' ›'}</span>` : ''}`;
+      el.dataset.id = n.id;
+      palco.appendChild(el);
+      const item = { n: n, el: el, nivel: nivel };
+      nos.push(item);
+      if (temFilhos && abertos.has(n.id)) item.filhos = n.f.map((c, i) => cria(c, nivel + 1, { i: i, ramo: nivel === 0 ? i : ordem.ramo }));
+      return item;
+    };
+    const arvore = cria(raiz, 0, { i: 0, ramo: 0 });
+    // posições: folhas empilhadas; o pai fica no meio dos filhos
+    let y = 0;
+    const pos = it => {
+      const h = it.el.offsetHeight;
+      if (it.filhos && it.filhos.length) {
+        it.filhos.forEach(pos);
+        const c1 = it.filhos[0].cy, c2 = it.filhos[it.filhos.length - 1].cy;
+        it.cy = (c1 + c2) / 2;
+        it.top = Math.max(0, it.cy - h / 2);
+      } else { it.top = y; it.cy = y + h / 2; y += h + GAP; }
+      it.x = it.nivel * COL;
+      it.el.style.left = it.x + 'px'; it.el.style.top = it.top + 'px';
+    };
+    pos(arvore);
+    let w = 0, hTot = 0, linhas = '';
+    nos.forEach(it => { w = Math.max(w, it.x + it.el.offsetWidth); hTot = Math.max(hTot, it.top + it.el.offsetHeight); });
+    nos.forEach(it => (it.filhos || []).forEach(c => {
+      const x1 = it.x + it.el.offsetWidth, y1 = it.top + it.el.offsetHeight / 2, x2 = c.x, y2 = c.top + c.el.offsetHeight / 2, mx = (x1 + x2) / 2;
+      linhas += `<path d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}" stroke="${getComputedStyle(c.el).getPropertyValue('--cor')}" />`;
+    }));
+    w += 20; hTot += 20;
+    svg.setAttribute('width', w); svg.setAttribute('height', hTot); svg.innerHTML = linhas;
+    palco.style.width = w + 'px'; palco.style.height = hTot + 'px';
+    palco.style.transform = `scale(${escala})`;
+    tam.style.width = (w * escala) + 'px'; tam.style.height = (hTot * escala) + 'px';
+  }
+
+  function mostraInfo() {
+    const n = achar(selecionado) || raiz;
+    const caminho = []; for (let x = pais[n.id]; x; x = pais[x.id]) caminho.unshift(x.t);
+    const sugestoes = (n.f || []).filter(c => c.s);
+    info.innerHTML = `${caminho.length ? `<div class="muted small">${esc(caminho.join(' › '))}</div>` : ''}
+      <h3 class="serif" style="font-size:23px;margin:4px 0 6px">${esc(n.t)}</h3>
+      ${n.q ? `<div class="eyebrow" style="margin-bottom:6px">${esc(n.q)}</div>` : ''}
+      ${n.d ? `<p style="margin:0 0 10px;line-height:1.55">${esc(n.d)}</p>` : ''}
+      ${(n.refs || []).length ? `<div class="refs-linha">${n.refs.map(x => `<button class="chip gold click" data-act="verRefInline" data-ref="${esc(x.id)}">${esc(x.label)}</button>`).join(' ')}</div>` : ''}
+      ${sugestoes.length ? `<div class="aviso small" style="margin-top:10px">A IA sugeriu ${sugestoes.length} desdobramento(s) (tracejados no mapa).
+        <div class="btnrow" style="margin-top:8px"><button class="btn sm" data-mm="manter">Manter no mapa</button><button class="btn sm ghost" data-mm="descartar">Descartar</button></div></div>` : ''}
+      <div class="btnrow" style="margin-top:12px;flex-direction:column;align-items:stretch">
+        ${opts.previa ? '' : `<button class="btn sm ia" data-mm="aprofundar">✦ Aprofundar este ponto</button>`}
+        <button class="btn sm sec" data-mm="perguntar">Perguntar à IA sobre isto</button></div>`;
+  }
+
+  area.addEventListener('click', async e => {
+    const no = e.target.closest('.mm-no');
+    if (no && area.contains(no)) {
+      const id = no.dataset.id, n = achar(id);
+      selecionado = id;
+      if (n.f && n.f.length) { if (abertos.has(id) && id !== raiz.id) abertos.delete(id); else abertos.add(id); }
+      desenha(); mostraInfo();
+      return;
+    }
+    const b = e.target.closest('[data-mm]'); if (!b || !area.contains(b)) return;
+    const acao = b.dataset.mm, n = achar(selecionado) || raiz;
+    if (acao === 'tudo') { const abre = x => { if (x.f && x.f.length) { abertos.add(x.id); x.f.forEach(abre); } }; abre(raiz); desenha(); }
+    if (acao === 'fechar') { abertos.clear(); abertos.add(raiz.id); desenha(); }
+    if (acao === 'mais' || acao === 'menos') { escala = Math.max(0.5, Math.min(1.6, escala + (acao === 'mais' ? 0.15 : -0.15))); desenha(); }
+    if (acao === 'perguntar') {
+      const caminho = []; for (let x = n; x; x = pais[x.id]) caminho.unshift(x.t);
+      perguntarComPesquisa('Explique em detalhes: ' + n.t + (n.d ? ' (' + n.d + ')' : ''), caminho.join(' > '), true, opts.titulo || raiz.t);
+    }
+    if (acao === 'aprofundar') {
+      if (!iaPronta()) return;
+      const caminho = []; for (let x = pais[n.id]; x; x = pais[x.id]) caminho.unshift(x.t);
+      const sug = await ocupado(b, tentar('iaSugerir', 'expandirNo', { mapa: opts.titulo || raiz.t, caminho: caminho, foco: opts.foco, origem: opts.origem, id: opts.origemId,
+        no: { id: n.id, t: n.t, d: n.d }, existentes: (n.f || []).map(c => c.t) }), 'A IA está pensando...');
+      if (!sug) return;
+      sug.resultado.filhos.forEach(c => { c.s = sug.id; });
+      n.f = (n.f || []).concat(sug.resultado.filhos);
+      indexa(raiz, null); abertos.add(n.id); desenha(); mostraInfo();
+      if (sug.resultado.descartadas && sug.resultado.descartadas.length) toast('Algumas referências inexistentes foram descartadas.');
+    }
+    if (acao === 'manter' || acao === 'descartar') {
+      const ids = [...new Set((n.f || []).filter(c => c.s).map(c => c.s))];
+      if (acao === 'descartar') n.f = n.f.filter(c => !c.s);
+      else n.f.forEach(c => { delete c.s; });
+      if (acao === 'manter' && opts.salvar && !(await opts.salvar())) return;
+      for (const id of ids) await tentar('iaDecidir', id, acao === 'manter' ? 'Aprovada' : 'Rejeitada');
+      indexa(raiz, null); desenha(); mostraInfo(); atualizarBadgeIA();
+    }
+  });
+  // arrastar para mover o mapa (mouse)
+  let arr = null;
+  janela.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.target.closest('.mm-no')) return; arr = { x: e.clientX, y: e.clientY, sl: janela.scrollLeft, st: janela.scrollTop }; janela.classList.add('arrastando'); });
+  window.addEventListener('pointermove', e => { if (!arr) return; janela.scrollLeft = arr.sl - (e.clientX - arr.x); janela.scrollTop = arr.st - (e.clientY - arr.y); });
+  window.addEventListener('pointerup', () => { arr = null; janela.classList.remove('arrastando'); });
+  desenha(); mostraInfo();
 }
 </script>

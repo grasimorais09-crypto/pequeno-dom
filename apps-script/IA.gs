@@ -580,6 +580,100 @@ IA_TIPOS.pesquisar = {
   }
 };
 
+// Mapa mental (como no NotebookLM): a IA organiza um estudo, uma pasta ou um tema em árvore
+const FOCOS_MAPA_ = {
+  cronologia: 'Organize em ORDEM CRONOLÓGICA: os ramos principais são as fases/momentos na ordem em que aconteceram, cada um com "quando" (data aproximada ou período, ou capítulos do livro). Dentro de cada fase: acontecimentos, pessoas, lugares e lições.',
+  temas: 'Organize por TEMAS e IDEIAS principais: cada ramo é um tema, com subtemas, argumentos e aplicações.',
+  personagens: 'Organize por PERSONAGENS: cada ramo é uma pessoa ou grupo, com quem eram, o que fizeram, relações e lições.'
+};
+
+/** Junta o texto de origem do mapa: um estudo, todos os estudos de uma pasta, ou nada (tema livre). */
+function textoOrigemMapa_(origem, id) {
+  if (origem === 'estudo') {
+    const r = obterRegistro('estudos', id);
+    if (!r || !r.registro) throw new Error('Estudo não encontrado.');
+    const x = r.registro;
+    return { titulo: String(x['Título'] || 'Estudo'), texto: textoSemMarcas_(['# ' + x['Título'], x['Tema'] ? 'Tema: ' + x['Tema'] : '', x['Referências'] ? 'Referências: ' + x['Referências'] : '', x['Conteúdo']].filter(Boolean).join('\n')) };
+  }
+  if (origem === 'pasta') {
+    const pasta = (listarPastas().pastas || []).filter(function (p) { return p.id === String(id); })[0];
+    if (!pasta) throw new Error('Pasta não encontrada.');
+    const t = readTable_(sheet_('estudos'));
+    const itens = [];
+    for (let i = 1; i < t.values.length; i++) {
+      const x = rowObj_(t, t.values[i]);
+      if (x['ID'] && !x['ExcluidoEm'] && String(x['PastaId'] || '') === String(id)) itens.push(x);
+    }
+    const partes = itens.map(function (x) {
+      return textoSemMarcas_(['# ' + x['Título'], x['Tema'] ? 'Tema: ' + x['Tema'] : '', x['Referências'] ? 'Referências: ' + x['Referências'] : '', x['Conteúdo']].filter(Boolean).join('\n'));
+    });
+    if (!partes.length) throw new Error('A pasta ainda não tem estudos.');
+    return { titulo: pasta.nome, texto: partes.join('\n\n') };
+  }
+  return { titulo: '', texto: '' };
+}
+
+/** Limpa e limita a árvore que a IA devolveu; valida as referências; dá um id para cada nó. */
+function limparArvoreMapa_(no, nivel, caminho, desc, cont) {
+  if (!no || cont.n >= 160) return null;
+  cont.n++;
+  const v = validarRefsIA_(no.referencias || no.refs || []);
+  desc.push.apply(desc, v.descartadas);
+  const out = { id: caminho, t: String(no.titulo || no.t || '').slice(0, 90), d: String(no.descricao || no.d || '').slice(0, 500),
+    q: String(no.quando || no.q || '').slice(0, 50), refs: v.refs.slice(0, 4).map(function (r) { return { id: r.id, label: r.label }; }), f: [] };
+  if (!out.t) return null;
+  if (nivel < 4) (no.filhos || no.f || []).slice(0, 9).forEach(function (c, i) {
+    const x = limparArvoreMapa_(c, nivel + 1, caminho + '.' + (i + 1), desc, cont);
+    if (x) out.f.push(x);
+  });
+  return out;
+}
+
+IA_TIPOS.mapaMental = {
+  temp: 0.3,
+  preparar: function (e) {
+    const foco = FOCOS_MAPA_[e.foco] ? e.foco : 'temas';
+    const o = textoOrigemMapa_(e.origem, e.id);
+    const tema = String(e.tema || o.titulo || '').trim();
+    if (!tema && !o.texto) throw new Error('Escolha um estudo, uma pasta ou escreva um tema.');
+    return { modulo: 'estudos', registroId: e.origem === 'estudo' ? String(e.id) : '', foco: foco, prompt:
+      'Crie um MAPA MENTAL sobre: "' + tema.slice(0, 200) + '".\n' + FOCOS_MAPA_[foco] + '\n' +
+      (o.texto ? 'Use como base PRINCIPAL o material de estudo da autora abaixo (não invente o que não está nele; pode completar com contexto bíblico conhecido, sinalizando).\n' : 'Use o conhecimento bíblico e histórico, com datas aproximadas quando houver debate.\n') +
+      'Regras: nó raiz = o tema; 4 a 8 ramos principais; cada ramo com 2 a 6 filhos; no máximo 3 níveis abaixo da raiz. ' +
+      'Títulos curtos (até 8 palavras). "descricao": 1 a 3 frases explicando o nó. "referencias": passagens bíblicas que apoiam o nó (só referências).\n' +
+      'Formato: {"titulo": string, "descricao": string, "quando": string, "referencias": [strings], "filhos": [mesmo formato]}' +
+      (o.texto ? '\n\nMATERIAL DA AUTORA:\n' + o.texto.slice(0, 40000) : '') };
+  },
+  validar: function (r, e) {
+    const desc = [];
+    const raiz = limparArvoreMapa_(r, 0, 'n', desc, { n: 0 });
+    if (!raiz || !raiz.f.length) throw new Error('A IA não conseguiu montar o mapa. Tente de novo.');
+    return { mapa: raiz, foco: (e && e.foco) || 'temas', descartadas: desc };
+  }
+};
+
+IA_TIPOS.expandirNo = {
+  temp: 0.35,
+  preparar: function (e) {
+    const no = e.no || {};
+    if (!no.t) throw new Error('Escolha um ponto do mapa.');
+    const o = e.origem && e.origem !== 'tema' ? textoOrigemMapa_(e.origem, e.id) : { texto: '' };
+    return { modulo: 'estudos', registroId: '', noId: String(no.id || 'n'), prompt:
+      'Mapa mental: "' + String(e.mapa || '').slice(0, 150) + '". Caminho até o ponto: ' + (e.caminho || []).map(String).join(' > ').slice(0, 600) + '.\n' +
+      'Aprofunde o ponto "' + String(no.t).slice(0, 120) + '"' + (no.d ? ' (' + String(no.d).slice(0, 400) + ')' : '') + ' com 3 a 6 desdobramentos (filhos), sem repetir o que já existe: ' + (e.existentes || []).map(String).join('; ').slice(0, 500) + '.\n' +
+      (e.foco === 'cronologia' ? 'Mantenha a ordem cronológica e preencha "quando".\n' : '') +
+      'Formato: {"filhos": [{"titulo": string, "descricao": string, "quando": string, "referencias": [strings], "filhos": []}]}' +
+      (o.texto ? '\n\nMATERIAL DA AUTORA:\n' + o.texto.slice(0, 20000) : '') };
+  },
+  validar: function (r, e) {
+    const desc = [], cont = { n: 0 };
+    const base = String((e && e.noId) || 'n') + '.x' + Date.now().toString(36);
+    const filhos = (r.filhos || []).slice(0, 6).map(function (c, i) { return limparArvoreMapa_(c, 3, base + (i + 1), desc, cont); }).filter(Boolean);
+    if (!filhos.length) throw new Error('A IA não trouxe desdobramentos. Tente de novo.');
+    return { filhos: filhos, descartadas: desc };
+  }
+};
+
 function tagsExistentes_(modulo) {
   if (!MODULOS[modulo]) return [];
   const t = readTable_(sheet_(MODULOS[modulo].aba));
