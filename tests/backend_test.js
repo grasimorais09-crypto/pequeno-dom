@@ -229,4 +229,9 @@ ok('painel inicial, bootstrap e configurações');
   G.excluirRegistro('pastas',pa.ID); lp=G.listarPastas(); assert(!lp.pastas.some(x=>x.id===String(pa.ID)));
   const sem=G.listarRegistros('estudos',{PastaId:'__sem'}).itens.map(x=>x['Título']); assert(sem.includes('Graça') && sem.includes('Fé'),'estudos da pasta excluída ficam em Sem pasta');
   G.restaurarRegistro('pastas',pa.ID); assert.equal(G.listarPastas().pastas.find(x=>x.id===String(pa.ID)).total,2); }
+// ordem das listas: A–Z por padrão (acentos e números tratados), Diário pelo mais recente
+{ ['Zacarias','ética cristã','Êxodo 2','Êxodo 10','Amor'].forEach(t=>G.salvarRegistro('estudos',{Título:t}));
+  const az=G.listarRegistros('estudos',{}).itens.map(x=>x['Título']).filter(t=>['Zacarias','ética cristã','Êxodo 2','Êxodo 10','Amor'].includes(t));
+  assert.deepEqual(az,['Amor','ética cristã','Êxodo 2','Êxodo 10','Zacarias']);
+  const za=G.listarRegistros('estudos',{ordem:'za'}).itens.map(x=>x['Título']).filter(t=>az.includes(t)); assert.deepEqual(za,az.slice().reverse()); }
 console.log('\nBACKEND: TODOS OS TESTES PASSARAM');

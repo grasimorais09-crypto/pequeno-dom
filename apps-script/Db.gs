@@ -205,14 +205,21 @@ function listarRegistros(modulo, filtros) {
     if (ok) itens.push(r);
   }
 
-  if (modulo === 'escritos') {
+  // Ordem: A–Z por padrão; o Diário vem do mais recente; capítulos seguem a numeração.
+  const ordem = String(filtros.ordem || (modulo === 'diario' ? 'recentes' : 'az'));
+  if (modulo === 'escritos' && !filtros.ordem) {
     itens.sort(function (a, b) { return (Number(a['Capítulo']) || 0) - (Number(b['Capítulo']) || 0); });
+  } else if (ordem === 'az' || ordem === 'za') {
+    const nome = function (r) { return textoSemMarcas_(String(r['Título'] || r['Nome'] || r['Tema'] || r['Texto'] || '')).replace(/^[^0-9A-Za-zÀ-ÿ]+/, '').trim(); };
+    const sinal = ordem === 'za' ? -1 : 1;
+    itens.sort(function (a, b) { return sinal * nome(a).localeCompare(nome(b), 'pt-BR', { sensitivity: 'base', numeric: true }); });
   } else {
     const chave = function (r) {
       const d = r['Data'] instanceof Date ? r['Data'] : (r['AtualizadoEm'] || r['CriadoEm']);
       return d instanceof Date ? d.getTime() : 0;
     };
-    itens.sort(function (a, b) { return chave(b) - chave(a); });
+    const sinal = ordem === 'antigos' ? -1 : 1;
+    itens.sort(function (a, b) { return sinal * (chave(b) - chave(a)); });
   }
 
   const limite = Number(filtros.limite) || 500;
@@ -366,7 +373,7 @@ function listarPastas() {
     const p = porId[String(r['PastaId'] || '')];
     if (p) p.total++; else semPasta++;
   }
-  pastas.sort(function (a, b) { return (a.ordem - b.ordem) || a.nome.localeCompare(b.nome, 'pt-BR'); });
+  pastas.sort(function (a, b) { return a.nome.localeCompare(b.nome, 'pt-BR', { sensitivity: 'base', numeric: true }); });
   return { pastas: pastas, semPasta: semPasta, total: total };
 }
 

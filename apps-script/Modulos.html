@@ -84,12 +84,19 @@ function mesclarLista(atual, novos) {
 
 ['diario', 'estudos', 'biblioteca'].forEach(m => { PAGES[m] = (p, tok) => (p.id || p.novo) ? editorRegistro(m, p, tok) : listaRegistros(m, p, tok); });
 
+
+/* Ordem das listas: A–Z por padrão (o Diário começa pelo mais recente); a escolha fica guardada neste aparelho. */
+const ORDENS = { az: 'Ordem: A → Z', za: 'Ordem: Z → A', recentes: 'Mais recentes', antigos: 'Mais antigos' };
+function ordemDe(m) { try { const v = localStorage.getItem('pd_ordem_' + m); if (ORDENS[v]) return v; } catch (e) {} return m === 'diario' ? 'recentes' : 'az'; }
+function guardarOrdem(m, v) { try { localStorage.setItem('pd_ordem_' + m, v); } catch (e) {} }
+const porNome = (a, b) => String(a).localeCompare(String(b), 'pt-BR', { sensitivity: 'base', numeric: true });
 async function listaRegistros(m, p, tok) {
   const def = MOD[m];
   const filtros = Object.assign({}, p.filtros || {});
   if (m === 'estudos' && p.pasta) filtros.PastaId = p.pasta;
   $('#content').innerHTML = `<div class="toolbar"><input class="grow" id="lq" placeholder="Buscar em ${esc(TITULOS[m].toLowerCase())}..." value="${esc(filtros.q || '')}">
     ${def.filtros.map(f => { const c = def.campos.find(x => x.k === f); return `<select data-filtro="${esc(f)}" style="width:auto"><option value="">${esc(c.l)}: todos</option>${c.o.map(o => `<option ${filtros[f] === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`; }).join('')}
+    <select id="lOrdem" style="width:auto" title="Ordem da lista">${Object.keys(ORDENS).map(k => `<option value="${k}" ${ordemDe(m) === k ? 'selected' : ''}>${ORDENS[k]}</option>`).join('')}</select>
     ${filtros.tag ? `<span class="chip click" data-act="limparTag">#${esc(filtros.tag)} ✕</span>` : ''}
     <button class="btn" data-act="novoReg">＋ ${esc(def.novo)}${m === 'estudos' && p.pasta && p.pasta !== '__sem' ? ' nesta pasta' : ''}</button></div>
     ${def.aviso ? `<p class="notice" style="margin-top:-6px">${esc(def.aviso)}</p>` : ''}
@@ -101,11 +108,12 @@ async function listaRegistros(m, p, tok) {
   act('limparTag', () => { delete filtros.tag; go(m, { filtros }); });
   act('filtrarTag', el => { filtros.tag = el.dataset.tag; go(m, { filtros }); });
   act('abrirReg', el => go(m, { id: el.dataset.id }));
+  $('#lOrdem').addEventListener('change', e => { guardarOrdem(m, e.target.value); recarregar(); });
   if (m === 'estudos' && !p.pasta) ligarSugestoesEstudo();
   if (m === 'biblioteca') ligarLivrosGratis();
   const recarregar = async () => {
     const t = S.tok;
-    const r = await tentar('listarRegistros', m, filtros);
+    const r = await tentar('listarRegistros', m, Object.assign({ ordem: ordemDe(m) }, filtros));
     if (!r || !vivo(t)) return;
     $('#lista').innerHTML = (m === 'estudos' && !p.pasta ? '<h3 style="margin:18px 0 6px">Todos os estudos</h3>' : '') + (r.itens.length ? `<p class="muted small">${r.total} ${esc(def.rotulo)}(s)</p><div class="cards">${r.itens.map(x => `
       <div class="item" data-act="abrirReg" data-id="${esc(x.ID)}"><h4>${esc(x._titulo)}</h4><div class="meta">${esc(def.meta(x))}</div><p>${esc(semMarcas(x[def.resumo] || '').replace(/^#{1,4}\s*/gm, ''))}</p>
@@ -506,7 +514,7 @@ function painelSugestoesEstudo() {
     <summary style="cursor:pointer;list-style:none"><span class="eyebrow">Sugestões de estudo</span>
       <span class="muted small" style="margin-left:8px">Escolha um tema e a IA monta o estudo completo, com as passagens da sua Bíblia.</span></summary>
     <div class="temas">${Object.keys(TEMAS_ESTUDO).map(g => `<span class="grupo-tema">${esc(g)}</span>` +
-      TEMAS_ESTUDO[g].map(t => `<button class="chip click" data-act="temaEst" data-tema="${esc(t)}">${esc(t)}</button>`).join('')).join('')}
+      TEMAS_ESTUDO[g].slice().sort(porNome).map(t => `<button class="chip click" data-act="temaEst" data-tema="${esc(t)}">${esc(t)}</button>`).join('')).join('')}
       <span class="grupo-tema">Profetas</span><button class="chip gold click" data-act="nav" data-page="profetas">✶ Estudar os profetas</button></div>
     <div class="formgrid" style="margin-top:12px">
       <div class="field full"><label>Quero estudar sobre...</label><input id="temaLivre" placeholder="Ex.: o perdão na vida de José; o que a Bíblia diz sobre o medo"></div>
@@ -793,7 +801,7 @@ PAGES.mapa = async (p, tok) => {
       <aside class="panel mapa-info" id="mInfo"><div class="eyebrow">Mapa bíblico</div>
         <p class="muted small" style="margin:6px 0 0">Toque num ponto do mapa ou num lugar da lista para ver o que aconteceu ali e abrir as passagens.</p></aside></div>
     <div class="panel" style="margin-top:14px"><div class="panelhead"><h3>Lugares (${lista.length})</h3></div>
-      <div class="lugares">${lista.map(l => `<button class="chip click" data-act="mLugar" data-n="${esc(l.n)}">${esc(l.n)}</button>`).join('')}</div>
+      <div class="lugares">${lista.slice().sort((a, b) => porNome(a.n, b.n)).map(l => `<button class="chip click" data-act="mLugar" data-n="${esc(l.n)}">${esc(l.n)}</button>`).join('')}</div>
       <p class="muted small" style="margin:10px 0 0">Localizações aproximadas, conforme as identificações tradicionais. Relevo: Esri.</p></div>`;
   act('mEpoca', el => go('mapa', { epoca: el.dataset.e }));
   act('mLugar', el => mostrarLugar(LUGARES.find(l => l.n === el.dataset.n), true));
@@ -1256,7 +1264,7 @@ function painelLivrosGratis() {
   return `<details class="panel" id="livrosGratis" style="margin-bottom:16px">
     <summary style="cursor:pointer;list-style:none"><span class="eyebrow">Livros gratuitos de estudo bíblico</span>
       <span class="muted small" style="margin-left:8px">A IA procura no Internet Archive livros em PDF de domínio público ou com licença aberta.</span></summary>
-    <div class="temas">${TEMAS_LIVROS.map(t => `<button class="chip click" data-act="lgTema" data-tema="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+    <div class="temas">${TEMAS_LIVROS.slice().sort(porNome).map(t => `<button class="chip click" data-act="lgTema" data-tema="${esc(t)}">${esc(t)}</button>`).join('')}</div>
     <div class="formgrid" style="margin-top:10px">
       <div class="field full"><label>O que você procura?</label><input id="lgPedido" placeholder="Ex.: comentário sobre Neemias; introdução ao Primeiro Testamento"></div>
       <div class="field"><label>Idioma</label><select id="lgIdioma"><option value="pt">Português</option><option value="en">Inglês (muito mais opções)</option><option value="todos">Todos</option></select></div>
