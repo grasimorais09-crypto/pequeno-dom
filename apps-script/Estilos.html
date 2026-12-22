@@ -177,6 +177,8 @@
   .mm-no.nivel0 .mm-seta{color:#fff;background:rgba(255,255,255,.2)}
   .mm-info{align-self:start;max-height:min(70vh,680px);overflow:auto}
   @media (max-width:900px){.mm-corpo,.mm.previa .mm-corpo{grid-template-columns:minmax(0,1fr)}.mm-janela{height:60vh}.mm-info{max-height:none}}
+  .livros-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:10px}
+  .livro{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--surface);display:flex;flex-direction:column;gap:2px}
   .mx-en-rot{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
   .mx-en-txt{margin:0;font-size:14px;line-height:1.55;color:var(--muted);font-style:italic}
   .citacao{margin:0;font-family:var(--serif);font-size:19px;line-height:1.5;color:var(--ink)}

@@ -837,3 +837,80 @@ function atualizarIndiceAutomatico(e) {
   CTX_ = CTX_ || { usuario: { id: 'sistema', nome: 'Índice automático', perfil: 'Administradora', status: 'Ativo' } };
   try { if (iaStatus().ativa) atualizarIndiceSemantico(); } catch (err) { console.error(err); } finally { CTX_ = null; }
 }
+
+/* ===================== LIVROS GRATUITOS (Biblioteca) =====================
+ * Busca no Internet Archive (archive.org) livros de estudo bíblico em domínio público
+ * (publicados até 1929) ou com licença aberta declarada. Itens de empréstimo controlado
+ * (livros com direitos autorais) ficam de fora.
+ */
+const IA_ARCHIVE_ = 'https://archive.org/';
+
+function termosLivros_(pedido, usarIA) {
+  pedido = String(pedido || '').trim();
+  const base = { en: [pedido], pt: [pedido], ia: false, aviso: '' };
+  if (!pedido) throw new Error('Escreva o que você procura ou escolha um tema.');
+  if (!usarIA || !iaStatus().ativa) return base;
+  try {
+    const r = gemini_('A autora procura livros de ESTUDO BÍBLICO antigos (domínio público) no Internet Archive sobre: "' + pedido.slice(0, 300) + '". ' +
+      '"Primeiro Testamento" = Antigo Testamento (Old Testament); "Segundo Testamento" = Novo Testamento (New Testament). ' +
+      'Gere termos de busca curtos (2 a 4 palavras cada) como apareceriam em títulos ou assuntos de catálogos de bibliotecas. ' +
+      'Formato: {"en": [3 a 5 strings em inglês], "pt": [2 a 4 strings em português]}', { temp: 0.2 });
+    const limpa = function (a) { return (a || []).map(function (x) { return String(x).replace(/["()\[\]{}:\\]/g, ' ').replace(/\s+/g, ' ').trim(); }).filter(Boolean).slice(0, 5); };
+    const en = limpa(r.en), pt = limpa(r.pt);
+    if (en.length || pt.length) return { en: en.length ? en : base.en, pt: pt.length ? pt : base.pt, ia: true, aviso: '' };
+  } catch (e) {
+    base.aviso = 'A IA não respondeu agora (' + e.message + '); busquei pelas palavras que você escreveu.';
+  }
+  return base;
+}
+
+function buscarLivrosGratuitos(pedido, opcoes) {
+  exigirSessao_();
+  opcoes = opcoes || {};
+  const idioma = opcoes.idioma === 'en' ? 'en' : opcoes.idioma === 'todos' ? 'todos' : 'pt';
+  const t = termosLivros_(pedido, opcoes.ia !== false);
+  const termos = (idioma === 'pt' ? t.pt.concat(t.en) : idioma === 'en' ? t.en : t.pt.concat(t.en)).map(function (x) { return String(x).replace(/["\\]/g, ' ').trim(); }).filter(Boolean);
+  const campo = function (x) { return '(title:("' + x + '") OR subject:("' + x + '") OR description:("' + x + '"))'; };
+  let q = '(' + termos.map(campo).join(' OR ') + ') AND mediatype:texts' +
+    ' AND NOT collection:(inlibrary OR printdisabled OR lendinglibrary OR internetarchivebooks)' +
+    ' AND (year:[1450 TO 1929] OR licenseurl:*)';
+  if (idioma === 'pt') q += ' AND language:(por OR portuguese OR "Portuguese" OR "Português" OR pt OR "pt-BR")';
+  if (idioma === 'en') q += ' AND language:(eng OR english OR "English" OR en)';
+  const campos = ['identifier', 'title', 'creator', 'year', 'date', 'language', 'description', 'downloads', 'licenseurl', 'subject'];
+  const url = IA_ARCHIVE_ + 'advancedsearch.php?q=' + encodeURIComponent(q) + campos.map(function (f) { return '&fl[]=' + f; }).join('') +
+    '&rows=' + Math.min(Number(opcoes.quantos) || 30, 50) + '&page=1&output=json&sort[]=' + encodeURIComponent('downloads desc');
+  let r;
+  try { r = UrlFetchApp.fetch(url, { muteHttpExceptions: true, headers: { Accept: 'application/json' } }); }
+  catch (e) { throw new Error('Não consegui falar com o Internet Archive agora (' + e.message + ').'); }
+  if (r.getResponseCode() !== 200) throw new Error('O Internet Archive não respondeu agora (código ' + r.getResponseCode() + '). Tente de novo em instantes.');
+  const docs = ((JSON.parse(r.getContentText()) || {}).response || {}).docs || [];
+  const um = function (v) { return Array.isArray(v) ? v.join(', ') : String(v || ''); };
+  const itens = docs.map(function (d) {
+    const ano = Number(String(d.year || d.date || '').slice(0, 4)) || '';
+    const desc = um(d.description).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    return {
+      id: String(d.identifier), titulo: um(d.title).slice(0, 220), autor: um(d.creator).slice(0, 160), ano: ano,
+      idioma: um(d.language).slice(0, 40), descricao: desc.length > 320 ? desc.slice(0, 317) + '…' : desc,
+      downloads: Number(d.downloads) || 0, licenca: String(d.licenseurl || ''),
+      dominioPublico: !!(ano && ano <= 1929) || /publicdomain/i.test(String(d.licenseurl || '')),
+      pagina: IA_ARCHIVE_ + 'details/' + encodeURIComponent(String(d.identifier))
+    };
+  });
+  return { itens: itens, termos: termos, usouIA: t.ia, aviso: t.aviso };
+}
+
+/** Acha o PDF de um item do Internet Archive. */
+function pdfLivroGratuito(id) {
+  exigirSessao_();
+  id = String(id || '');
+  if (!/^[A-Za-z0-9._-]{1,120}$/.test(id)) throw new Error('Livro inválido.');
+  const r = UrlFetchApp.fetch(IA_ARCHIVE_ + 'metadata/' + id, { muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) throw new Error('O Internet Archive não respondeu agora.');
+  const files = (JSON.parse(r.getContentText()) || {}).files || [];
+  const pdfs = files.filter(function (f) { return /\.pdf$/i.test(f.name || ''); });
+  const melhor = pdfs.filter(function (f) { return f.format === 'Text PDF'; })[0] || pdfs.sort(function (a, b) { return (Number(b.size) || 0) - (Number(a.size) || 0); })[0];
+  if (!melhor) return { url: '', aviso: 'Este item não tem PDF; abra a página para ler online ou baixar em outro formato.' };
+  return { url: IA_ARCHIVE_ + 'download/' + encodeURIComponent(id) + '/' + melhor.name.split('/').map(encodeURIComponent).join('/'),
+    tamanhoMB: Math.round((Number(melhor.size) || 0) / 1048576 * 10) / 10 };
+}
+

@@ -24,6 +24,8 @@ function gem(p){
   return {resposta:'ok',fontes:[],referencias:[]};
 }
 function router(url,o){
+    if (url.includes('archive.org/advancedsearch.php')) return [200,{response:{docs:[{identifier:'comentarioneemias',title:'Commentario sobre Esdras e Neemias',creator:'Autor Antigo',year:'1890',language:'por',description:'Comentário clássico.',downloads:300}]}}];
+    if (url.includes('archive.org/metadata/')) return [200,{files:[{name:'livro.pdf',format:'Text PDF',size:'1000'}]}];
   if (url.includes('api.youversion.com')) {
     if (url.includes('/bibles?language_ranges')) return [200,{data:[{id:129,title:'Nova Versão Internacional',abbreviation:'NVI'},{id:1608,title:'Almeida Revista e Atualizada',abbreviation:'ARA'}]}];
     let m = url.match(/\/bibles\/(\d+)\/passages\/([1-3A-Z]{3})\.(\d+)/); if (m) return [200,{content:capHtml(m[2],m[3],24)}];
@@ -164,6 +166,12 @@ const calls = [];
   step('estudo: seções='+await pg.locator('#modalBox .ia-bloco').count()+' textos bíblicos='+await pg.locator('#modalBox [data-texto-biblico] .passagem').count()+' descartadas='+await pg.locator('#modalBox .aviso').count());
   await click('#modalBox [data-act="verRefInline"]'); await wait(600); step('passagem dentro do estudo: '+await pg.locator('#modalBox [id^="pi-"]').count()+' (modal aberto: '+await pg.isVisible('[data-act="iaOk"]')+')');
   await click('[data-act="iaOk"]'); await wait(1200); step('estudo salvo e aberto: '+(await txt('#pageTitle')));
+  // Biblioteca: livros gratuitos
+  await pg.evaluate(()=>{ S.dirty=false; go('biblioteca'); }); await wait(800);
+  await pg.evaluate(()=>document.querySelector('#livrosGratis').open=true);
+  await click('[data-act="lgTema"][data-tema="Primeiro Testamento (Antigo)"]'); await wait(1600);
+  await shot('11n_livros'); step('livros gratuitos: '+await pg.locator('#lgRes .livro').count()+' · res='+(await pg.evaluate(()=>document.querySelector('#lgRes').innerText.slice(0,200))));
+  await click('#lgRes [data-act="lgGuardar"]'); await wait(1000); step('guardado: '+(await txt('#lgRes [data-act="lgGuardar"]')));
   // Pastas de estudos
   await pg.evaluate(()=>{ S.dirty=false; go('estudos'); }); await wait(900);
   await click('#pastasBox [data-act="pastaNova"]'); await wait(300); await pg.fill('#pNome','Estudos da Grasiele'); await click('#pSalvar'); await wait(1200);
@@ -288,7 +296,7 @@ const calls = [];
   step('membro entrou: '+(await txt('#pageTitle'))+' | rodapé: '+(await txt('.userchip')).replace(/\s+/g,' '));
   await pg.evaluate(()=>go('config')); await wait(600); step('abas de config do membro: '+await pg.locator('#content .tabs button').count());
   await pg.setViewportSize({width:390,height:844});
-  for (const [pgn,par] of [['mapas',{}],['mapa',{}],['profetas',{}],['profetas',{id:'isaias'}],['inicio',{}],['agenda',{}],['diario',{}],['diario',{novo:1}],['estudos',{}],['biblioteca',{novo:1}],['testemunhos',{novo:1}],['escritos',{}],['assistente',{}],['busca',{q:'medo'}],['config',{}],['biblia',{aba:'progresso'}]]) {
+  for (const [pgn,par] of [['biblioteca',{}],['mapas',{}],['mapa',{}],['profetas',{}],['profetas',{id:'isaias'}],['inicio',{}],['agenda',{}],['diario',{}],['diario',{novo:1}],['estudos',{}],['biblioteca',{novo:1}],['testemunhos',{novo:1}],['escritos',{}],['assistente',{}],['busca',{q:'medo'}],['config',{}],['biblia',{aba:'progresso'}]]) {
     await pg.evaluate(([a,b])=>{ S.dirty=false; go(a,b); },[pgn,par]); await wait(700);
     const larg = await pg.evaluate(()=>document.documentElement.scrollWidth);
     if (larg>392) step('ESTOURO no celular: '+pgn+' '+JSON.stringify(par)+' largura='+larg);

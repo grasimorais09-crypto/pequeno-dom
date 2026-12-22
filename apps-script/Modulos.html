@@ -94,6 +94,7 @@ async function listaRegistros(m, p, tok) {
     <button class="btn" data-act="novoReg">＋ ${esc(def.novo)}${m === 'estudos' && p.pasta && p.pasta !== '__sem' ? ' nesta pasta' : ''}</button></div>
     ${def.aviso ? `<p class="notice" style="margin-top:-6px">${esc(def.aviso)}</p>` : ''}
     ${m === 'estudos' ? '<div id="pastasBox"></div>' + (p.pasta ? '' : painelSugestoesEstudo()) : ''}
+    ${m === 'biblioteca' ? painelLivrosGratis() : ''}
     <div id="lista"><div class="loading"><span class="spinner"></span></div></div>`;
   act('novoReg', () => go(m, Object.assign({ novo: 1 }, m === 'estudos' && p.pasta && p.pasta !== '__sem' ? { pasta: p.pasta } : {})));
   if (m === 'estudos') desenharPastas(p.pasta || '', tok);
@@ -101,6 +102,7 @@ async function listaRegistros(m, p, tok) {
   act('filtrarTag', el => { filtros.tag = el.dataset.tag; go(m, { filtros }); });
   act('abrirReg', el => go(m, { id: el.dataset.id }));
   if (m === 'estudos' && !p.pasta) ligarSugestoesEstudo();
+  if (m === 'biblioteca') ligarLivrosGratis();
   const recarregar = async () => {
     const t = S.tok;
     const r = await tentar('listarRegistros', m, filtros);
@@ -1245,4 +1247,61 @@ function mapaMental(area, raiz, opts) {
   window.addEventListener('pointerup', () => { arr = null; janela.classList.remove('arrastando'); });
   desenha(); mostraInfo();
 }
+
+/* ======================= BIBLIOTECA: LIVROS GRATUITOS ======================= */
+const TEMAS_LIVROS = ['Primeiro Testamento (Antigo)', 'Segundo Testamento (Novo)', 'Comentário bíblico', 'Introdução à Bíblia', 'Teologia bíblica',
+  'Profetas', 'Salmos', 'Evangelhos', 'Cartas de Paulo', 'Apocalipse', 'História de Israel', 'Geografia bíblica', 'Pentateuco'];
+
+function painelLivrosGratis() {
+  return `<details class="panel" id="livrosGratis" style="margin-bottom:16px">
+    <summary style="cursor:pointer;list-style:none"><span class="eyebrow">Livros gratuitos de estudo bíblico</span>
+      <span class="muted small" style="margin-left:8px">A IA procura no Internet Archive livros em PDF de domínio público ou com licença aberta.</span></summary>
+    <div class="temas">${TEMAS_LIVROS.map(t => `<button class="chip click" data-act="lgTema" data-tema="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+    <div class="formgrid" style="margin-top:10px">
+      <div class="field full"><label>O que você procura?</label><input id="lgPedido" placeholder="Ex.: comentário sobre Neemias; introdução ao Primeiro Testamento"></div>
+      <div class="field"><label>Idioma</label><select id="lgIdioma"><option value="pt">Português</option><option value="en">Inglês (muito mais opções)</option><option value="todos">Todos</option></select></div>
+    </div>
+    <div class="btnrow" style="margin-top:8px"><button class="btn ia" data-act="lgBuscar">✦ Buscar livros</button></div>
+    <p class="muted small" style="margin:8px 0 0">Só aparecem obras antigas (até 1929, em domínio público) ou com licença aberta declarada; livros com direitos autorais ficam de fora. Em português há poucas obras; em inglês há muitos comentários clássicos.</p>
+    <div id="lgRes" style="margin-top:12px"></div>
+  </details>`;
+}
+
+function ligarLivrosGratis() {
+  act('lgTema', el => { $('#lgPedido').value = el.dataset.tema; $$('#livrosGratis [data-act="lgTema"]').forEach(b => b.classList.toggle('gold', b === el)); ACTS.lgBuscar($('[data-act="lgBuscar"]')); });
+  act('lgBuscar', async b => {
+    const pedido = $('#lgPedido').value.trim();
+    if (!pedido) return toast('Escreva o que procura ou toque num tema.');
+    $('#lgRes').innerHTML = '<div class="loading"><span class="spinner"></span> Procurando livros...</div>';
+    const r = await tentar('buscarLivrosGratuitos', pedido, { idioma: $('#lgIdioma').value });
+    if (!r || !$('#lgRes')) { if ($('#lgRes')) $('#lgRes').innerHTML = ''; return; }
+    $('#lgRes').innerHTML = (r.aviso ? `<p class="aviso small">${esc(r.aviso)}</p>` : '') +
+      `<p class="muted small">${r.itens.length} livro(s)${r.usouIA ? ' · a IA buscou por: ' + esc(r.termos.slice(0, 6).join('; ')) : ''}</p>` +
+      (r.itens.length ? `<div class="livros-grid">${r.itens.map(x => `<div class="livro">
+        <b>${esc(x.titulo)}</b>
+        <div class="muted small">${esc([x.autor, x.ano, x.idioma].filter(Boolean).join(' · '))}</div>
+        <div style="margin:4px 0">${x.dominioPublico ? '<span class="chip gold">Domínio público</span>' : '<span class="chip">Licença aberta</span>'}</div>
+        ${x.descricao ? `<p class="small" style="margin:4px 0 8px;line-height:1.45">${esc(x.descricao)}</p>` : ''}
+        <div class="btnrow"><button class="btn sm" data-act="lgPdf" data-id="${esc(x.id)}">Abrir PDF</button>
+          <a class="btn sm sec" href="${esc(x.pagina)}" target="_blank" rel="noopener">Ver no Archive</a>
+          <button class="btn sm sec" data-act="lgGuardar" data-i="${r.itens.indexOf(x)}">＋ Guardar</button></div></div>`).join('')}</div>`
+        : '<p class="muted">Nada encontrado. Tente outras palavras ou mude o idioma para Inglês.</p>');
+    LG_ITENS = r.itens;
+  });
+  act('lgPdf', async b => {
+    const r = await ocupado(b, tentar('pdfLivroGratuito', b.dataset.id), 'Buscando...');
+    if (!r) return;
+    if (!r.url) return toast(r.aviso);
+    window.open(r.url, '_blank', 'noopener');
+  });
+  act('lgGuardar', async b => {
+    const x = LG_ITENS[Number(b.dataset.i)]; if (!x) return;
+    const r = await ocupado(b, tentar('salvarRegistro', 'biblioteca', { 'Título': x.titulo, Autor: x.autor, Tipo: 'Livro', Status: 'Quero ler', Link: x.pagina,
+      Resumo: [x.descricao, x.ano ? 'Publicado em ' + x.ano + '.' : '', 'Fonte: Internet Archive (' + (x.dominioPublico ? 'domínio público' : 'licença aberta') + ').'].filter(Boolean).join('\n'),
+      Tags: 'Livro gratuito, Internet Archive' }), 'Guardando...');
+    if (r) { b.textContent = '✓ Guardado'; b.disabled = true; toast('Livro guardado na sua Biblioteca.'); }
+  });
+  $('#lgPedido').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ACTS.lgBuscar($('[data-act="lgBuscar"]')); } });
+}
+let LG_ITENS = [];
 </script>
