@@ -81,29 +81,48 @@ function gemini_(prompt, opts) {
   const payload = {
     systemInstruction: { parts: [{ text: IA_REGRAS }] },
     contents: [{ role: 'user', parts: [{ text: prompt }] }],
-    generationConfig: { temperature: opts.temp == null ? 0.4 : opts.temp, responseMimeType: 'application/json', maxOutputTokens: 8192 }
+    generationConfig: { temperature: opts.temp == null ? 0.4 : opts.temp, responseMimeType: 'application/json', maxOutputTokens: 16384 }
   };
-  let resp;
-  for (let i = 0; i < 3; i++) {
-    resp = UrlFetchApp.fetch(IA_URL + encodeURIComponent(modelo) + ':generateContent', {
-      method: 'post', contentType: 'application/json', payload: JSON.stringify(payload),
-      headers: { 'x-goog-api-key': iaKey_() }, muteHttpExceptions: true
-    });
-    const c = resp.getResponseCode();
-    if (c === 429 || c === 500 || c === 503) { Utilities.sleep(1500 * (i + 1)); continue; }
-    break;
-  }
-  const code = resp.getResponseCode();
-  const body = resp.getContentText();
-  if (code === 429) throw new Error('Limite de uso do Gemini atingido. Aguarde um pouco e tente de novo.');
-  if (code === 404) throw new Error('Modelo "' + modelo + '" não encontrado. Ajuste o modelo em Configurações > Assistente IA.');
-  if (code !== 200) throw new Error('Erro do Gemini (' + code + '): ' + body.slice(0, 250));
-  const j = JSON.parse(body);
+  const resp = chamarGemini_(modelo, payload);
+  const j = JSON.parse(resp.getContentText());
   if (j.promptFeedback && j.promptFeedback.blockReason) throw new Error('O Gemini bloqueou esta solicitação (' + j.promptFeedback.blockReason + ').');
   const cand = (j.candidates || [])[0];
   const texto = cand && cand.content && cand.content.parts ? cand.content.parts.map(function (p) { return p.text || ''; }).join('') : '';
   if (!texto) throw new Error('O Gemini não retornou resposta' + (cand && cand.finishReason ? ' (' + cand.finishReason + ')' : '') + '.');
   return parseJsonIA_(texto);
+}
+
+// Se o modelo escolhido estiver sobrecarregado (503) ou sem cota (429), tenta estes, nesta ordem.
+const IA_MODELOS_RESERVA = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest'];
+
+/**
+ * Chama o Gemini com novas tentativas (espera crescente) e, se precisar, modelos de reserva.
+ * Devolve a resposta 200 ou lança um erro com explicação em português.
+ */
+function chamarGemini_(modelo, payload) {
+  const modelos = [modelo].concat(IA_MODELOS_RESERVA).filter(function (m, i, a) { return m && a.indexOf(m) === i; });
+  let ultimo = 0, corpo = '';
+  for (let k = 0; k < modelos.length; k++) {
+    for (let i = 0; i < 3; i++) {
+      const resp = UrlFetchApp.fetch(IA_URL + encodeURIComponent(modelos[k]) + ':generateContent', {
+        method: 'post', contentType: 'application/json', payload: JSON.stringify(payload),
+        headers: { 'x-goog-api-key': iaKey_() }, muteHttpExceptions: true
+      });
+      const c = resp.getResponseCode();
+      if (c === 200) return resp;
+      ultimo = c; corpo = resp.getContentText();
+      if (c === 500 || c === 503) { Utilities.sleep(2000 * Math.pow(2, i)); continue; }
+      break; // 429, 404, 400...: vai para o próximo modelo (ou para o erro)
+    }
+    if (ultimo !== 429 && ultimo !== 500 && ultimo !== 503 && !(ultimo === 404 && k > 0)) {
+      if (ultimo === 404 && k === 0) continue; // modelo configurado não existe mais: tenta os de reserva
+      break;
+    }
+  }
+  if (ultimo === 503 || ultimo === 500) throw new Error('O Gemini está sobrecarregado agora (muita gente usando ao mesmo tempo). Tentei de novo e com outros modelos, sem sucesso. Espere alguns minutos e tente outra vez.');
+  if (ultimo === 429) throw new Error('Limite de uso do Gemini atingido. Aguarde um pouco e tente de novo.');
+  if (ultimo === 404) throw new Error('Modelo "' + modelo + '" não encontrado. Ajuste o modelo em Configurações > Assistente IA.');
+  throw new Error('Erro do Gemini (' + ultimo + '): ' + String(corpo).slice(0, 250));
 }
 
 /**
@@ -121,31 +140,16 @@ function geminiPesquisa_(prompt, opts) {
       generationConfig: { temperature: opts.temp == null ? 0.3 : opts.temp, maxOutputTokens: 8192 }
     };
     if (comWeb) payload.tools = [{ google_search: {} }];
-    let resp;
-    for (let i = 0; i < 3; i++) {
-      resp = UrlFetchApp.fetch(IA_URL + encodeURIComponent(modelo) + ':generateContent', {
-        method: 'post', contentType: 'application/json', payload: JSON.stringify(payload),
-        headers: { 'x-goog-api-key': iaKey_() }, muteHttpExceptions: true
-      });
-      const c = resp.getResponseCode();
-      if (c === 500 || c === 503) { Utilities.sleep(1500 * (i + 1)); continue; }
-      break;
-    }
-    return resp;
+    return chamarGemini_(modelo, payload);
   };
   let usouWeb = !!opts.web, aviso = '';
-  let resp = chamar(usouWeb);
-  if (usouWeb && resp.getResponseCode() !== 200) {
-    aviso = 'A pesquisa na internet não está disponível agora (código ' + resp.getResponseCode() + '); a resposta usa só o conhecimento da IA.';
-    usouWeb = false;
-    resp = chamar(false);
+  let resp;
+  if (usouWeb) {
+    try { resp = chamar(true); }
+    catch (e) { aviso = 'A pesquisa na internet não está disponível agora; a resposta usa só o conhecimento da IA.'; usouWeb = false; }
   }
-  const code = resp.getResponseCode();
-  const body = resp.getContentText();
-  if (code === 429) throw new Error('Limite de uso do Gemini atingido. Aguarde um pouco e tente de novo.');
-  if (code === 404) throw new Error('Modelo "' + modelo + '" não encontrado. Ajuste o modelo em Configurações > Assistente IA.');
-  if (code !== 200) throw new Error('Erro do Gemini (' + code + '): ' + body.slice(0, 250));
-  const j = JSON.parse(body);
+  if (!resp) resp = chamar(false);
+  const j = JSON.parse(resp.getContentText());
   if (j.promptFeedback && j.promptFeedback.blockReason) throw new Error('O Gemini bloqueou esta solicitação (' + j.promptFeedback.blockReason + ').');
   const cand = (j.candidates || [])[0] || {};
   const texto = cand.content && cand.content.parts ? cand.content.parts.map(function (p) { return p.text || ''; }).join('') : '';
