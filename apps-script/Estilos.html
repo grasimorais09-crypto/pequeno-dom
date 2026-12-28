@@ -39,7 +39,12 @@
   /* ============================ LAYOUT ============================== */
   .app{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
   .side{background:var(--night-grad);padding:22px 14px;position:sticky;top:0;height:100vh;overflow:auto;display:flex;flex-direction:column;box-shadow:4px 0 24px rgba(8,6,83,.12)}
-  .brand{display:flex;align-items:center;gap:11px;margin:2px 8px 24px;cursor:pointer}
+  .brand{display:flex;align-items:center;gap:11px;margin:2px 8px 6px;cursor:pointer}
+  .brand .brand-sub,.acesso-marca .brand-sub{font-family:var(--sans,'DM Sans',sans-serif);font-size:10.5px;font-weight:700;letter-spacing:.32em;text-transform:uppercase;color:#d9b865;margin-top:4px}
+  .brand-verso{margin:0 10px 20px 59px;font-family:var(--serif);font-style:italic;font-size:13px;line-height:1.3;color:var(--side-muted)}
+  .brand-verso span{display:block;font-style:normal;font-family:var(--sans,'DM Sans',sans-serif);font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:#d9b865;opacity:.85;margin-top:3px}
+  .acesso-verso{text-align:center;font-family:var(--serif);font-style:italic;font-size:16px;color:var(--muted);margin:-6px 0 16px}
+  .acesso-verso span{font-style:normal;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#a49809;margin-left:4px}
   .logo{width:40px;height:40px;border-radius:13px;background:var(--gold-grad);display:grid;place-items:center;flex:none;box-shadow:0 4px 14px rgba(201,162,75,.35)}
   .brand strong{font-family:var(--serif);font-size:22px;font-weight:700;letter-spacing:-.2px;display:block;color:var(--side-brand);line-height:1.1}.brand small{display:block;color:var(--side-muted);font-size:11px;margin-top:2px}
   nav .grupo{font-size:10px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:var(--side-label);margin:18px 13px 6px}

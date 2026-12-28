@@ -21,7 +21,7 @@ let CTX_ = null; // { usuario: {id, nome, email, perfil} } durante uma chamada a
 // Só a administradora
 const SO_ADMIN_ = /^(salvarConfiguracoes|getConfiguracoes|salvarChave\w*|removerChave\w*|escolherVersao\w*|listarVersoesYouVersion|importarBiblia\w*|diagnostico\w*|ativar\w*|fazerBackup|testarBackup|restaurarBackup|inspecionarBackup|listarBackups|listarUsuarios|salvarUsuario|gerarCodigoAcesso|enviarCodigoPorEmail|listarCompartilhamentos|revogarCompartilhamento|setupApp|getDatabaseInfo)$/;
 // Ações que gravam (bloqueadas para o perfil Leitor)
-const ESCRITA_ = /^(salvar(?!MeuPerfil)\w*|excluir\w*|restaurar\w*|criar\w*|remover\w*|reordenar\w*|mover\w*|marcar\w*|saveAgendaEvent|deleteAgendaEvent|iaSugerir|iaDecidir|atualizarIndice\w*|exportar\w*|revogar\w*)$/;
+const ESCRITA_ = /^(salvar(?!MeuPerfil)\w*|excluir\w*|restaurar\w*|criar\w*|remover\w*|reordenar\w*|mover\w*|marcar\w*|saveAgendaEvent|deleteAgendaEvent|iaSugerir|iaDecidir|atualizarIndice\w*|atualizarDocumento\w*|ligarDocumento\w*|desligarDocumento\w*|exportar\w*|revogar\w*)$/;
 
 function exigirSessao_() {
   if (!CTX_ || !CTX_.usuario) throw new Error('Acesso não autorizado. Entre novamente no Pequeno Dom.');
@@ -42,7 +42,12 @@ function rpc(token, fn, args) {
   if (u.perfil === 'Leitor' && ESCRITA_.test(fn)) throw new Error('Seu perfil é somente leitura.');
   CTX_ = { usuario: u };
   try {
-    return f.apply(null, Array.isArray(args) ? args : []);
+    const res = f.apply(null, Array.isArray(args) ? args : []);
+    // estudos mudaram: os documentos ligados às pastas são atualizados em segundo plano
+    if ((/^(salvarRegistro|excluirRegistro|restaurarRegistro)$/.test(fn) && args && (args[0] === 'estudos' || args[0] === 'pastas')) || fn === 'moverEstudosParaPasta') {
+      try { agendarDocsPastas_(); } catch (e) { console.warn('agendarDocsPastas_: ' + e.message); }
+    }
+    return res;
   } finally {
     CTX_ = null;
   }

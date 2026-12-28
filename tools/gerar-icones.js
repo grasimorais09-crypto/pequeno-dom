@@ -2,7 +2,7 @@
 // Uso: node tools/gerar-icones.js   (requer: npm i -D playwright && npx playwright install chromium)
 const { chromium } = require('playwright');
 const path = require('path');
-const semente = (cor) => `<path d="M50 82 V46" stroke="${cor}" stroke-width="7" stroke-linecap="round"/><path d="M50 56 C31 56 21 44 21 27 C40 27 50 39 50 56 Z" fill="${cor}"/><path d="M50 48 C50 31 60 19 79 19 C79 36 69 48 50 48 Z" fill="${cor}"/>`;
+const semente = (cor) => `<g fill="${cor}"><rect x="14" y="70" width="22" height="9" rx="1.5"/><rect x="39" y="70" width="22" height="9" rx="1.5"/><rect x="64" y="70" width="22" height="9" rx="1.5"/><rect x="14" y="82" width="9" height="9" rx="1.5"/><rect x="26" y="82" width="22" height="9" rx="1.5"/><rect x="51" y="82" width="22" height="9" rx="1.5"/><rect x="76" y="82" width="10" height="9" rx="1.5"/></g><path d="M50 67 V38" stroke="${cor}" stroke-width="6.5" stroke-linecap="round"/><path d="M50 50 C33 50 24 40 24 25 C41 25 50 35 50 50 Z" fill="${cor}"/><path d="M50 42 C50 27 59 16 76 16 C76 31 67 42 50 42 Z" fill="${cor}"/>`;
 const svg = (tam, { cantos, escala }) => `<svg xmlns="http://www.w3.org/2000/svg" width="${tam}" height="${tam}" viewBox="0 0 100 100">
   <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F3E3B0"/><stop offset=".55" stop-color="#D9B865"/><stop offset="1" stop-color="#B8913A"/></linearGradient></defs>
   <rect width="100" height="100" rx="${cantos}" fill="url(#g)"/>

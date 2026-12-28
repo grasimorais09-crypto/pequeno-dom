@@ -1288,7 +1288,8 @@ async function telaAcesso(modo, aviso) {
     try { const s = await apiLivre('situacaoAcesso'); modo = s.configurado ? 'entrar' : 'instalar'; }
     catch (e) { el.innerHTML = `<div class="acesso-card"><p class="aviso">${esc(msgErro(e))}</p></div>`; return; }
   }
-  const marca = `<div class="acesso-marca"><div class="logo">${$('#side .logo').innerHTML}</div><div><strong>Pequeno Dom</strong><small>Um espaço para cultivar a fé</small></div></div>`;
+  const marca = `<div class="acesso-marca"><div class="logo">${$('#side .logo').innerHTML}</div><div><strong>Pequeno Dom</strong><small class="brand-sub">Reedificar</small></div></div>
+    <p class="acesso-verso">“Levantemo-nos e edifiquemos.” <span>Neemias 2:18</span></p>`;
   let corpo = '';
   if (modo === 'entrar') corpo = `<h1>Entrar</h1>
     <form id="fAcesso"><div class="field"><label for="aEmail">E-mail</label><input id="aEmail" type="email" autocomplete="username" required autofocus></div>

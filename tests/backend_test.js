@@ -29,7 +29,7 @@ const { G } = comoAdmin(W);
 const ok = (m)=>console.log('  ✓ '+m);
 
 // 1. setup
-const s = G.setupApp(); assert.equal(s.schema,6);
+const s = G.setupApp(); assert.equal(s.schema,7);
 assert(G.db_().getSheetByName('vinculos') && G.db_().getSheetByName('ia_sugestoes'));
 ok('setup cria as abas');
 
@@ -234,4 +234,13 @@ ok('painel inicial, bootstrap e configurações');
   const az=G.listarRegistros('estudos',{}).itens.map(x=>x['Título']).filter(t=>['Zacarias','ética cristã','Êxodo 2','Êxodo 10','Amor'].includes(t));
   assert.deepEqual(az,['Amor','ética cristã','Êxodo 2','Êxodo 10','Zacarias']);
   const za=G.listarRegistros('estudos',{ordem:'za'}).itens.map(x=>x['Título']).filter(t=>az.includes(t)); assert.deepEqual(za,az.slice().reverse()); }
+// documento da pasta: link do Drive e sequência dos estudos
+{ assert.equal(G.idDoDrive_('https://drive.google.com/file/d/1bYxUxWTHXBQhxAgJjl0phP_S4wzI78tj/view?usp=drivesdk'),'1bYxUxWTHXBQhxAgJjl0phP_S4wzI78tj');
+  assert.equal(G.idDoDrive_('https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/edit'),'1AbCdEfGhIjKlMnOpQrStUvWxYz012345');
+  assert.equal(G.idDoDrive_('não é link'),'');
+  const pn=G.salvarRegistro('pastas',{Nome:'Neemias'}).registro;
+  ['10. Final','2. Segundo','1. Primeiro','Sem número'].forEach(t=>G.salvarRegistro('estudos',{Título:t,PastaId:pn.ID}));
+  assert.deepEqual(G.estudosDaPasta_(pn.ID).map(x=>x['Título']),['1. Primeiro','2. Segundo','10. Final','Sem número']);
+  assert.equal(G.documentoDaPasta(pn.ID).ligado,false);
+  assert.throws(()=>G.ligarDocumentoPasta(pn.ID,'link estranho'),/Não reconheci/); }
 console.log('\nBACKEND: TODOS OS TESTES PASSARAM');

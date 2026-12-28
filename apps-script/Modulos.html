@@ -921,7 +921,7 @@ async function desenharPastas(atual, tok) {
       <button class="voltar" data-act="pastaVoltar">‹ Todas as pastas</button>
       <div class="pasta-titulo"><span class="pasta-ic">${pasta ? '📁' : '🗂'}</span><div><h3>${esc(pasta ? pasta.nome : 'Sem pasta')}</h3>
         ${pasta && pasta.descricao ? `<p class="muted small">${esc(pasta.descricao)}</p>` : ''}</div>
-        ${pasta ? `<div class="btnrow" style="margin-left:auto"><button class="btn sm ia" data-act="pastaMapa" data-id="${esc(pasta.id)}">🧠 Mapa mental da pasta</button><button class="btn sm" data-act="pastaTrazer" data-id="${esc(pasta.id)}">＋ Trazer estudos para esta pasta</button><button class="btn sm sec" data-act="pastaEditar" data-id="${esc(pasta.id)}">Renomear</button>
+        ${pasta ? `<div class="btnrow" style="margin-left:auto"><button class="btn sm ia" data-act="pastaMapa" data-id="${esc(pasta.id)}">🧠 Mapa mental da pasta</button><button class="btn sm sec" data-act="pastaDoc" data-id="${esc(pasta.id)}">📄 Documento no Drive</button><button class="btn sm" data-act="pastaTrazer" data-id="${esc(pasta.id)}">＋ Trazer estudos para esta pasta</button><button class="btn sm sec" data-act="pastaEditar" data-id="${esc(pasta.id)}">Renomear</button>
           <button class="btn sm danger" data-act="pastaExcluir" data-id="${esc(pasta.id)}">Excluir pasta</button></div>` : ''}</div></div>`;
   } else {
     box.innerHTML = `<div class="panelhead" style="margin:4px 0 10px"><h3 style="margin:0">Pastas</h3><button class="btn sm" data-act="pastaNova">＋ Nova pasta</button></div>
@@ -936,6 +936,7 @@ async function desenharPastas(atual, tok) {
   }
   act('pastaVoltar', () => go('estudos'));
   act('pastaMapa', el => { const x = PASTAS.find(y => y.id === el.dataset.id); dialogoNovoMapa({ origem: 'pasta', id: x.id, titulo: x.nome }); });
+  act('pastaDoc', el => dialogoDocumentoPasta(PASTAS.find(y => y.id === el.dataset.id)));
   act('pastaTrazer', el => dialogoTrazerEstudos(PASTAS.find(x => x.id === el.dataset.id)));
   act('pastaAbrir', el => go('estudos', { pasta: el.dataset.id }));
   act('pastaNova', () => dialogoPasta(null, nova => go('estudos', { pasta: nova.id })));
@@ -1312,4 +1313,46 @@ function ligarLivrosGratis() {
   $('#lgPedido').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ACTS.lgBuscar($('[data-act="lgBuscar"]')); } });
 }
 let LG_ITENS = [];
+
+/** Documento no Drive que se atualiza sozinho com os estudos da pasta. */
+async function dialogoDocumentoPasta(pasta) {
+  openModal(`<h2>📄 Documento no Drive: ${esc(pasta.nome)}</h2><div id="dpCorpo"><div class="loading"><span class="spinner"></span></div></div>`, { tamanho: 'wide' });
+  const desenha = async (info) => {
+    info = info || await tentar('documentoDaPasta', pasta.id);
+    if (!info || !$('#dpCorpo')) return;
+    $('#dpCorpo').innerHTML = info.ligado ? `
+      <p>Todos os estudos desta pasta ficam reunidos neste documento, na sequência (pelo número do título).
+         Sempre que você salvar, mover ou excluir um estudo da pasta, o documento é refeito sozinho em cerca de 1 a 2 minutos.</p>
+      ${info.erro ? `<p class="aviso">${esc(info.erro)}</p>` : `<div class="panel" style="margin:10px 0"><b>${esc(info.nome)}</b>
+        <div class="muted small">${info.atualizadoEm ? 'Atualizado em ' + esc(info.atualizadoEm) : 'Ainda não atualizado'}</div>
+        <div class="btnrow" style="margin-top:8px"><a class="btn sm" href="${esc(info.url)}" target="_blank" rel="noopener">Abrir no Drive</a></div></div>`}
+      <div class="actions"><button class="btn sm danger ghost" id="dpDesligar">Desligar</button><span class="spacer"></span>
+        <button class="btn ghost" data-act="fecharModal">Fechar</button><button class="btn" id="dpAgora">↻ Atualizar agora</button></div>`
+    : `<p>Escolha um documento para reunir todos os estudos desta pasta. Depois disso, ele se atualiza sozinho sempre que você salvar um estudo aqui.</p>
+      <div class="panel" style="margin:10px 0"><b>Usar um documento que já existe</b>
+        <p class="muted small" style="margin:4px 0 8px">Abra o arquivo no Google Drive (Word .docx ou Google Doc), copie o link da barra de endereço e cole aqui.</p>
+        <input id="dpLink" placeholder="https://drive.google.com/file/d/...">
+        <div class="btnrow" style="margin-top:8px"><button class="btn sm" id="dpLigar">Ligar este documento</button></div></div>
+      <div class="panel" style="margin:10px 0"><b>Criar um documento novo</b>
+        <p class="muted small" style="margin:4px 0 8px">Cria "Estudos sobre ${esc(pasta.nome)}.docx" na pasta do Pequeno Dom no seu Drive.</p>
+        <button class="btn sm sec" id="dpCriar">Criar documento</button></div>
+      <p class="muted small">Atenção: o conteúdo do documento é refeito a partir dos estudos. Edições feitas direto no documento são substituídas na próxima atualização; escreva sempre no app.</p>
+      <div class="actions"><span class="spacer"></span><button class="btn ghost" data-act="fecharModal">Fechar</button></div>`;
+    if (info.ligado) {
+      $('#dpAgora').onclick = async () => { const r = await ocupado($('#dpAgora'), tentar('atualizarDocumentoPasta', pasta.id), 'Atualizando...'); if (r) { toast('Documento atualizado.'); desenha(r); } };
+      $('#dpDesligar').onclick = async () => {
+        if (!(await confirmar('Desligar o documento desta pasta? O arquivo continua no seu Drive, só deixa de ser atualizado.', { sim: 'Desligar' }))) return;
+        if (await tentar('desligarDocumentoPasta', pasta.id)) { toast('Documento desligado.'); dialogoDocumentoPasta(pasta); }
+      };
+    } else {
+      $('#dpLigar').onclick = async () => {
+        const link = $('#dpLink').value.trim(); if (!link) return toast('Cole o link do documento.', 'error');
+        const r = await ocupado($('#dpLigar'), tentar('ligarDocumentoPasta', pasta.id, link), 'Ligando e atualizando...');
+        if (r) { toast('Documento ligado e atualizado.'); desenha(r); }
+      };
+      $('#dpCriar').onclick = async () => { const r = await ocupado($('#dpCriar'), tentar('ligarDocumentoPasta', pasta.id, ''), 'Criando...'); if (r) { toast('Documento criado.'); desenha(r); } };
+    }
+  };
+  desenha();
+}
 </script>
