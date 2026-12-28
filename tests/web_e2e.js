@@ -6,7 +6,7 @@ const D = path.join(__dirname, '../apps-script/') + '/';
 const DIST = path.join(__dirname, '../dist');
 const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
 const W = makeWorld({});
-W.load(['Code.gs','Db.gs','Biblia.gs','IA.gs','Compartilhar.gs','Backup.gs','Comentarios.gs','Seguranca.gs'].map(f => D + f));
+W.load(['Code.gs','Db.gs','Biblia.gs','IA.gs','Compartilhar.gs','Backup.gs','Comentarios.gs','Seguranca.gs','Formacao.gs'].map(f => D + f));
 W.ctx.setupApp();
 const API = fs.readFileSync(path.join(DIST, 'config.js'), 'utf8').match(/PD_API = '([^']+)'/)[1];
 const tipos = { '.html':'text/html', '.js':'text/javascript', '.webmanifest':'application/manifest+json', '.png':'image/png' };

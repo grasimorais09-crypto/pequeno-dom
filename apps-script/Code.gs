@@ -17,36 +17,40 @@
  */
 
 const APP_NAME = 'Pequeno Dom';
-const APP_VERSION = '1.7';
+const APP_VERSION = '1.8';
 const SHEET_NAME = 'Pequeno Dom - Dados';
 
 // Planilha de dados oficial.
 const DATABASE_ID_FIXO = '1gEX3AHaZSkn-leSSWcVpW_WoXKjzA7I1RmgUE4BCG0k';
 
 // Aumente sempre que TABS ganhar abas ou colunas.
-const SCHEMA_VERSION = 7;
+const SCHEMA_VERSION = 8;
 
 // Colunas novas são sempre acrescentadas AO FINAL de cada aba existente.
 const TABS = {
   agenda: ['ID','Título','Descrição','Início','Fim','Categoria','Local','LembreteMinutos','CalendarEventId','Status','CriadoEm','AtualizadoEm','CriadoPor'],
-  diario: ['ID','Data','Título','Categoria','Conteúdo','Tags','CriadoEm','AtualizadoEm','Referências','Versão','ExcluidoEm','CriadoPor','AtualizadoPor'],
-  biblia: ['ID','Livro','Capítulo','Versículo','Referência','TipoMarca','Anotação','CriadoEm','Cor','AtualizadoEm','ExcluidoEm'],
+  diario: ['ID','Data','Título','Categoria','Conteúdo','Tags','CriadoEm','AtualizadoEm','Referências','Versão','ExcluidoEm','CriadoPor','AtualizadoPor','DonoId'],
+  biblia: ['ID','Livro','Capítulo','Versículo','Referência','TipoMarca','Anotação','CriadoEm','Cor','AtualizadoEm','ExcluidoEm','DonoId'],
   estudos: ['ID','Título','Tema','Referências','Conteúdo','CriadoEm','AtualizadoEm','Tipo','Tags','Andamento','Versão','ExcluidoEm','CriadoPor','AtualizadoPor','PastaId'],
   pastas: ['ID','Nome','Descrição','Cor','Ordem','CriadoEm','AtualizadoEm','ExcluidoEm','CriadoPor','AtualizadoPor','DocumentoId','DocAtualizadoEm'],
-  mapas: ['ID','Título','Origem','OrigemId','Foco','Estrutura','CriadoEm','AtualizadoEm','ExcluidoEm','CriadoPor','AtualizadoPor'],
+  mapas: ['ID','Título','Origem','OrigemId','Foco','Estrutura','CriadoEm','AtualizadoEm','ExcluidoEm','CriadoPor','AtualizadoPor','DonoId'],
   biblioteca: ['ID','Título','Autor','Status','Resumo','Notas','CriadoEm','AtualizadoEm','Tipo','Progresso','Link','Citações','Tags','ExcluidoEm','CriadoPor','AtualizadoPor'],
-  escritos: ['ID','Projeto','Capítulo','Título','Conteúdo','Versão','AtualizadoEm','ProjetoId','CriadoEm','Situação','ExcluidoEm','CriadoPor','AtualizadoPor'],
-  testemunhos: ['ID','Título','DuraçãoMin','Roteiro','Referências','AtualizadoEm','Resumo','Experiências','Roteiros','Tags','CriadoEm','Versão','ExcluidoEm','CriadoPor','AtualizadoPor'],
-  projetos: ['ID','Título','Descrição','Situação','CriadoEm','AtualizadoEm','ExcluidoEm','CriadoPor','AtualizadoPor'],
+  escritos: ['ID','Projeto','Capítulo','Título','Conteúdo','Versão','AtualizadoEm','ProjetoId','CriadoEm','Situação','ExcluidoEm','CriadoPor','AtualizadoPor','DonoId'],
+  testemunhos: ['ID','Título','DuraçãoMin','Roteiro','Referências','AtualizadoEm','Resumo','Experiências','Roteiros','Tags','CriadoEm','Versão','ExcluidoEm','CriadoPor','AtualizadoPor','DonoId'],
+  projetos: ['ID','Título','Descrição','Situação','CriadoEm','AtualizadoEm','ExcluidoEm','CriadoPor','AtualizadoPor','DonoId'],
   colecoes: ['ID','Nome','Descrição','Referências','CriadoEm','AtualizadoEm','ExcluidoEm','CriadoPor','AtualizadoPor'],
-  leitura: ['ID','Livro','Capítulo','Data'],
+  leitura: ['ID','Livro','Capítulo','Data','DonoId'],
   vinculos: ['ID','OrigemTipo','OrigemId','DestinoTipo','DestinoId','Observação','CriadoPor','CriadoEm','ExcluidoEm'],
   versoes: ['ID','Módulo','RegistroId','Versão','Título','Conteúdo','Origem','CriadoEm'],
-  ia_sugestoes: ['ID','Módulo','RegistroId','Tipo','Entrada','Resultado','Status','CriadoEm','DecididoEm'],
+  ia_sugestoes: ['ID','Módulo','RegistroId','Tipo','Entrada','Resultado','Status','CriadoEm','DecididoEm','DonoId'],
   indice_semantico: ['Chave','Módulo','RegistroId','Hash','Vetor','AtualizadoEm'],
   compartilhamentos: ['ID','Token','Módulo','RegistroId','Título','Conteúdo','ExpiraEm','Status','Acessos','ÚltimoAcesso','CriadoEm','RevogadoEm'],
   comentarios: ['Chave','Autor','Obra','Referência','Original','Tradução','URL','CriadoEm'],
   citacoes: ['ID','Referência','Autor','Texto','Fonte','CriadoEm','AtualizadoEm','ExcluidoEm','CriadoPor','AtualizadoPor'],
+  trilhas: ['ID','Título','Descrição','Público','CargaHoras','Situação','Responsável','Cargo','Cor','CriadoEm','AtualizadoEm','ExcluidoEm','CriadoPor','AtualizadoPor','NotaMinima','Avaliacao'],
+  etapas: ['ID','TrilhaId','Ordem','Título','Conteúdo','Referências','Perguntas','EstudoId','CriadoEm','AtualizadoEm','ExcluidoEm','CriadoPor','AtualizadoPor'],
+  inscricoes: ['ID','TrilhaId','UsuarioId','Nome','Turma','Status','InscritoEm','ConcluidaEm','Mentoria','CertificadoCodigo','CertificadoEm','CriadoEm','AtualizadoEm','ExcluidoEm','Nota','Apto','Tentativas','AvaliadoEm','HistoricoProvas','VistoAdmin'],
+  progresso: ['ID','InscricaoId','EtapaId','UsuarioId','Respostas','ConcluidaEm','AtualizadoEm'],
   usuarios: ['ID','Nome','Email','Perfil','Status','SenhaHash','Salt','CodigoHash','CodigoExpira','Tentativas','BloqueadoAte','UltimoAcesso','Tema','CriadoEm','AtualizadoEm'],
   configuracoes: ['Chave','Valor']
 };
@@ -220,7 +224,9 @@ function getPainel() {
   const now = new Date();
   const hoje = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const fim = new Date(hoje.getTime() + 15 * 86400000);
-  const agenda = getAgenda(hoje.toISOString(), fim.toISOString());
+  // A agenda é a do Google Agenda da administradora: só ela vê.
+  const u = usuarioAtual_();
+  const agenda = u && u.perfil === 'Administradora' ? getAgenda(hoje.toISOString(), fim.toISOString()) : [];
 
   const recentes = function (modulo, n, filtro) {
     return listarRegistros(modulo, {}).itens.filter(filtro || function () { return true; }).slice(0, n);

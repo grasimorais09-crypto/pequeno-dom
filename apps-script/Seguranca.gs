@@ -6,7 +6,8 @@
  *   - rpc valida a sessão, confere o perfil e só então executa a função.
  *   - Toda função pública do app começa com exigirSessao_(): chamada direta, sem sessão, é recusada.
  *
- * Perfis: Administradora (tudo), Membro (lê e escreve no espaço compartilhado), Leitor (só leitura).
+ * Perfis: Administradora (tudo), Membro (lê e escreve no espaço compartilhado), Leitor (só lê o material do
+ *   ministério). Todos têm o próprio espaço pessoal (diário, testemunhos, escritos), que só a própria pessoa vê.
  * Senhas: guardadas apenas como hash SHA-256 com sal e 1.500 rodadas. Sessões: 12 h ou 30 dias.
  */
 
@@ -19,9 +20,16 @@ const BLOQUEIO_MIN = 15;
 let CTX_ = null; // { usuario: {id, nome, email, perfil} } durante uma chamada autorizada
 
 // Só a administradora
-const SO_ADMIN_ = /^(salvarConfiguracoes|getConfiguracoes|salvarChave\w*|removerChave\w*|escolherVersao\w*|listarVersoesYouVersion|importarBiblia\w*|diagnostico\w*|ativar\w*|fazerBackup|testarBackup|restaurarBackup|inspecionarBackup|listarBackups|listarUsuarios|salvarUsuario|gerarCodigoAcesso|enviarCodigoPorEmail|listarCompartilhamentos|revogarCompartilhamento|setupApp|getDatabaseInfo)$/;
+const SO_ADMIN_ = /^(salvarConfiguracoes|getConfiguracoes|salvarChave\w*|removerChave\w*|escolherVersao\w*|listarVersoesYouVersion|importarBiblia\w*|diagnostico\w*|ativar\w*|fazerBackup|testarBackup|restaurarBackup|inspecionarBackup|listarBackups|listarUsuarios|salvarUsuario|gerarCodigoAcesso|enviarCodigoPorEmail|listarCompartilhamentos|revogarCompartilhamento|setupApp|getDatabaseInfo|getAgenda|saveAgendaEvent|deleteAgendaEvent|atualizarIndice\w*|salvarTrilha|excluirTrilha|salvarEtapa|excluirEtapa|reordenarEtapas|importarPastaNaTrilha|inscreverPessoas|removerInscricao|salvarMentoria|emitirCertificado|listarTrilhas|obterTrilhaAdmin|respostasDaInscricao|salvarAvaliacao|gerarAvaliacaoIA|listarConclusoes|marcarConclusaoVista|conclusoesNovas|criarTrilhaNeemias)$/;
 // Ações que gravam (bloqueadas para o perfil Leitor)
 const ESCRITA_ = /^(salvar(?!MeuPerfil)\w*|excluir\w*|restaurar\w*|criar\w*|remover\w*|reordenar\w*|mover\w*|marcar\w*|saveAgendaEvent|deleteAgendaEvent|iaSugerir|iaDecidir|atualizarIndice\w*|atualizarDocumento\w*|ligarDocumento\w*|desligarDocumento\w*|exportar\w*|revogar\w*)$/;
+
+// O perfil Leitor só lê o material do ministério, mas escreve no próprio espaço (diário, testemunhos, Bíblia...).
+function escritaPessoal_(fn, args) {
+  args = Array.isArray(args) ? args : [];
+  if (/^(salvarRegistro|excluirRegistro|restaurarRegistro)$/.test(fn)) return MODULOS_PESSOAIS_.indexOf(args[0]) !== -1 && args[0] !== 'marcacoes';
+  return /^(salvarMarcacao|removerMarcacao|marcarCapituloLido|reordenarCapitulos)$/.test(fn);
+}
 
 function exigirSessao_() {
   if (!CTX_ || !CTX_.usuario) throw new Error('Acesso não autorizado. Entre novamente no Pequeno Dom.');
@@ -39,7 +47,7 @@ function rpc(token, fn, args) {
   const f = funcaoGlobal_(fn);
   if (typeof f !== 'function') throw new Error('Ação desconhecida: ' + fn);
   if (SO_ADMIN_.test(fn) && u.perfil !== 'Administradora') throw new Error('Somente a administradora pode fazer isso.');
-  if (u.perfil === 'Leitor' && ESCRITA_.test(fn)) throw new Error('Seu perfil é somente leitura.');
+  if (u.perfil === 'Leitor' && ESCRITA_.test(fn) && !escritaPessoal_(fn, args)) throw new Error('Seu perfil é somente leitura.');
   CTX_ = { usuario: u };
   try {
     const res = f.apply(null, Array.isArray(args) ? args : []);

@@ -1,6 +1,6 @@
 const assert=require('assert'); const {makeWorld}=require('./gas_mock'); const fs=require('fs');
 const W=makeWorld({}); const D=require('path').join(__dirname,'../apps-script/')+'/';
-W.load(['Code.gs','Db.gs','Biblia.gs','IA.gs','Compartilhar.gs','Backup.gs','Comentarios.gs','Seguranca.gs'].map(f=>D+f));
+W.load(['Code.gs','Db.gs','Biblia.gs','IA.gs','Compartilhar.gs','Backup.gs','Comentarios.gs','Seguranca.gs','Formacao.gs'].map(f=>D+f));
 const C=W.ctx; const ok=m=>console.log('  ✓ '+m);
 // 0) antes de configurar
 C.setupApp(); assert.equal(C.situacaoAcesso().configurado,false);
@@ -15,7 +15,7 @@ ok('instalação exige o código do editor e só funciona uma vez');
 
 // 1) TODA função pública sem sessão é recusada
 const livres=new Set(['doGet','doPost','include','setupApp','rpc','situacaoAcesso','configurarAdministradora','entrar','primeiroAcesso','sair','backupAutomatico','atualizarIndiceAutomatico']);
-const src=['Code.gs','Db.gs','Biblia.gs','IA.gs','Compartilhar.gs','Backup.gs','Comentarios.gs','Seguranca.gs'].map(f=>fs.readFileSync(D+f,'utf8')).join('\n');
+const src=['Code.gs','Db.gs','Biblia.gs','IA.gs','Compartilhar.gs','Backup.gs','Comentarios.gs','Seguranca.gs','Formacao.gs'].map(f=>fs.readFileSync(D+f,'utf8')).join('\n');
 const publicas=[...src.matchAll(/^function ([A-Za-z][A-Za-z0-9]*)\(/gm)].map(m=>m[1]).filter(n=>!n.endsWith('_'));
 let testadas=0;
 for(const fn of publicas){ if(livres.has(fn)) continue; testadas++;
@@ -62,18 +62,87 @@ assert.throws(()=>C.primeiroAcesso('ana@igreja.com',conv.codigo,'outraSenha2'),/
 R(adm.token,'enviarCodigoPorEmail',conv.id,'ABC'); assert.equal(W.mails[0].to,'ana@igreja.com');
 // membro: escreve no espaço compartilhado, não administra
 const reg=R(ana.token,'salvarRegistro','diario',{'Conteúdo':'Oração da Ana'}).registro; assert.equal(reg.CriadoPor,'Ana');
-assert.equal(R(adm.token,'listarRegistros','diario',{}).total,1,'espaço compartilhado');
-for(const fn of ['getConfiguracoes','salvarConfiguracoes','listarUsuarios','salvarUsuario','fazerBackup','restaurarBackup','salvarChaveGemini','importarBibliaLivre','revogarCompartilhamento','setupApp'])
+const est=R(ana.token,'salvarRegistro','estudos',{'Título':'Estudo da Ana'}).registro;
+assert.equal(R(adm.token,'listarRegistros','estudos',{}).total,1,'estudos são do ministério (compartilhados)');
+for(const fn of ['getConfiguracoes','salvarConfiguracoes','listarUsuarios','salvarUsuario','fazerBackup','restaurarBackup','salvarChaveGemini','importarBibliaLivre','revogarCompartilhamento','setupApp','getAgenda','saveAgendaEvent','salvarTrilha','listarTrilhas','inscreverPessoas','emitirCertificado','respostasDaInscricao','atualizarIndiceSemantico'])
   assert.throws(()=>R(ana.token,fn,{}),/Somente a administradora/,fn);
 assert.equal(R(ana.token,'getBootstrap').usuario.nome,'Ana');
 R(ana.token,'salvarMeuPerfil',{Tema:'escuro'}); assert.equal(R(ana.token,'getBootstrap').tema,'escuro');
-// leitor
+// leitor: lê o material, escreve só no próprio espaço
 const lc=R(adm.token,'salvarUsuario',{Nome:'Leo',Email:'leo@x.com',Perfil:'Leitor'}); const leo=C.primeiroAcesso('leo@x.com',lc.codigo,'leitura123');
-assert.equal(R(leo.token,'listarRegistros','diario',{}).total,1);
-for(const fn of ['salvarRegistro','excluirRegistro','saveAgendaEvent','salvarMarcacao','iaSugerir','criarVinculo','exportarRegistro'])
-  assert.throws(()=>R(leo.token,fn,'diario',{}),/somente leitura/,fn);
+assert.equal(R(leo.token,'listarRegistros','estudos',{}).total,1);
+for(const fn of ['salvarRegistro','excluirRegistro','saveAgendaEvent','iaSugerir','criarVinculo','exportarRegistro'])
+  assert.throws(()=>R(leo.token,fn,'estudos',{}),/somente leitura|Somente a administradora/,fn);
+const dLeo=R(leo.token,'salvarRegistro','diario',{'Conteúdo':'Diário do Leo'}).registro; assert(dLeo.ID,'leitor escreve no próprio diário');
 R(leo.token,'alterarMinhaSenha','leitura123','leitura456'); C.entrar('leo@x.com','leitura456');
-ok('perfis: Membro edita o espaço compartilhado; Leitor só lê; admin-only protegido');
+ok('perfis: Membro edita o espaço compartilhado; Leitor lê o material e escreve só no próprio espaço; admin-only protegido');
+
+// 4b) espaço pessoal: ninguém vê o diário de outra pessoa (nem a administradora)
+const dAdm=R(adm.token,'salvarRegistro','diario',{'Conteúdo':'Segredo da Grasiele sobre Neemias'}).registro;
+assert.equal(R(adm.token,'listarRegistros','diario',{}).total,1,'admin só vê o próprio diário');
+assert.equal(R(ana.token,'listarRegistros','diario',{}).total,1,'Ana só vê o dela');
+assert.equal(R(leo.token,'listarRegistros','diario',{}).itens[0].ID,dLeo.ID);
+assert.throws(()=>R(ana.token,'obterRegistro','diario',dAdm.ID),/não encontrad/);
+assert.throws(()=>R(ana.token,'salvarRegistro','diario',{ID:dAdm.ID,'Conteúdo':'hack'}),/não encontrad/);
+assert.throws(()=>R(ana.token,'excluirRegistro','diario',dAdm.ID),/não encontrad/);
+assert.throws(()=>R(ana.token,'criarCompartilhamento','diario',dAdm.ID,{}),/não encontrad/);
+assert.throws(()=>R(ana.token,'listarVersoes','diario',dAdm.ID),/não encontrad/);
+assert.equal(R(ana.token,'buscarPalavras','Segredo Neemias',{}).resultados.length,0,'busca não mostra o diário alheio');
+assert.equal(R(adm.token,'buscarPalavras','Segredo Neemias',{}).resultados.length,1);
+assert.throws(()=>R(ana.token,'salvarRegistro','diario',{'Conteúdo':'x',DonoId:adm.usuario.id}).registro.DonoId===adm.usuario.id?null:(()=>{throw new Error('ok-dono')})(),/ok-dono/,'DonoId não pode ser forjado');
+const linhaLegada=W.dados.sheets.diario.data; linhaLegada.push(linhaLegada[0].map(h=>({ID:'antigo1','Conteúdo':'Registro antigo',CriadoEm:new Date()})[h]??''));
+assert(R(adm.token,'listarRegistros','diario',{}).itens.some(x=>x.ID==='antigo1'),'registros antigos (sem dono) são da administradora');
+assert(!R(ana.token,'listarRegistros','diario',{}).itens.some(x=>x.ID==='antigo1'));
+assert.deepEqual(R(ana.token,'getPainel').agenda,[],'agenda (Google Agenda da admin) não aparece para outros');
+ok('espaço pessoal: diário e afins só para quem criou — lista, busca, versões, edição, exclusão e compartilhamento');
+
+// 4c) formação: só a admin monta; aluno só vê e responde a própria trilha
+const tr=R(adm.token,'salvarTrilha',{'Título':'Novos líderes',CargaHoras:12}); assert.equal(tr.notaMinima,80,'nota mínima padrão 80');
+const e1=R(adm.token,'salvarEtapa',{TrilhaId:tr.id,'Título':'Chamado',Perguntas:'O que é chamado?\nComo você percebe o seu?'});
+const e2=R(adm.token,'salvarEtapa',{TrilhaId:tr.id,'Título':'Caráter'});
+assert.equal(R(adm.token,'inscreverPessoas',tr.id,[leo.usuario.id,ana.usuario.id],'Turma 1').inscritas,2);
+assert.equal(R(adm.token,'inscreverPessoas',tr.id,[leo.usuario.id],'').repetidas,1);
+const minha=R(leo.token,'minhaFormacao'); assert.equal(minha.length,1); assert.equal(minha[0].total,2);
+const iLeo=minha[0].id, iAna=R(ana.token,'minhaFormacao')[0].id;
+assert.throws(()=>R(ana.token,'abrirMinhaTrilha',iLeo),/não é sua/);
+assert.throws(()=>R(ana.token,'responderEtapa',iLeo,e1.id,['x'],true),/não é sua/);
+assert.throws(()=>R(adm.token,'responderEtapa',iLeo,e1.id,['x'],true),/própria pessoa/);
+assert.throws(()=>R(leo.token,'meuCertificado',iLeo),/ainda não foi emitido/);
+assert.equal(R(leo.token,'responderEtapa',iLeo,e1.id,['Servir','Na oração'],true).status,'Em andamento');
+assert.equal(R(leo.token,'responderEtapa',iLeo,e2.id,[],true).status,'Aguardando certificado');
+assert.equal(R(adm.token,'respostasDaInscricao',iLeo).etapas[0].respostas[1],'Na oração');
+assert.throws(()=>R(leo.token,'respostasDaInscricao',iLeo),/Somente a administradora/);
+const cert=R(adm.token,'emitirCertificado',iLeo); assert(/^PD-\d{4}-[A-Z2-9]{6}$/.test(cert.codigo)); assert.equal(cert.nome,'Leo'); assert.equal(cert.cargaHoras,12);
+assert.equal(R(leo.token,'meuCertificado',iLeo).codigo,cert.codigo);
+assert.equal(R(adm.token,'emitirCertificado',iLeo).codigo,cert.codigo,'emitir de novo mantém o código');
+assert.throws(()=>R(ana.token,'meuCertificado',iLeo),/não é sua/);
+assert.equal(R(adm.token,'listarTrilhas')[0].concluidos,1);
+// avaliação final: gabarito só no servidor; nota mínima; aprovação automática; admin vê tudo
+const qs=[{pergunta:'Quem reconstruiu os muros?',opcoes:['Neemias','Davi','Saul'],correta:0},{pergunta:'O que Neemias fez antes de agir?',opcoes:['Orou','Fugiu'],correta:0},{pergunta:'Em quantos dias?',opcoes:['40','52','7'],correta:1},{pergunta:'Quem se opôs?',opcoes:['Sambalate','Esdras'],correta:0}];
+assert.throws(()=>R(adm.token,'salvarAvaliacao',tr.id,[{pergunta:'x',opcoes:['a'],correta:0}],70),/2 a 6 alternativas/);
+assert.throws(()=>R(ana.token,'salvarAvaliacao',tr.id,qs,70),/Somente a administradora/);
+R(adm.token,'salvarAvaliacao',tr.id,qs,75);
+const vAna=R(ana.token,'abrirMinhaTrilha',iAna); assert.equal(vAna.avaliacao.questoes.length,4); assert(!JSON.stringify(vAna.avaliacao).includes('correta'),'gabarito não vai para o aluno');
+assert.equal(vAna.avaliacao.liberada,false);
+assert.throws(()=>R(ana.token,'enviarAvaliacao',iAna,[0,0,1,0]),/Conclua todas as etapas/);
+R(ana.token,'responderEtapa',iAna,e1.id,['a'],true); assert.equal(R(ana.token,'responderEtapa',iAna,e2.id,[],true).status,'Avaliação final');
+assert.throws(()=>R(ana.token,'enviarAvaliacao',iAna,[0,0]),/Responda todas/);
+assert.throws(()=>R(leo.token,'enviarAvaliacao',iAna,[0,0,1,0]),/não é sua/);
+const p1=R(ana.token,'enviarAvaliacao',iAna,[0,1,1,1]); assert.equal(p1.nota,50); assert.equal(p1.apto,false);
+assert.equal(R(adm.token,'conclusoesNovas'),2,'Leo (certificado) + Ana (reprovada) aparecem para a admin');
+const p2=R(ana.token,'enviarAvaliacao',iAna,[0,0,1,0]); assert.equal(p2.nota,100); assert(p2.apto); assert.equal(p2.tentativas,2);
+assert.throws(()=>R(ana.token,'enviarAvaliacao',iAna,[0,0,1,0]),/já foi aprovada/);
+assert(R(ana.token,'meuCertificado',iAna).codigo,'aprovada recebe o selo automaticamente');
+const det=R(adm.token,'respostasDaInscricao',iAna); assert.equal(det.provas.length,2); assert.equal(det.provas[0].itens[1].escolhida,'Fugiu'); assert.equal(det.provas[0].itens[1].certa,false);
+const conc=R(adm.token,'listarConclusoes'); assert.equal(conc.find(x=>x.id===iAna).apto,'Sim'); assert.equal(conc.find(x=>x.id===iAna).nota,100);
+R(adm.token,'marcarConclusaoVista',iAna); assert.equal(R(adm.token,'conclusoesNovas'),1);
+assert.throws(()=>R(ana.token,'listarConclusoes'),/Somente a administradora/);
+const tn=R(adm.token,'criarTrilhaNeemias'); assert.equal(tn.etapas,12); assert.equal(tn.questoes,20);
+const tnd=R(adm.token,'obterTrilhaAdmin',tn.id); assert.equal(tnd.trilha.notaMinima,80); assert(new Set(tnd.avaliacao.map(q=>q.correta)).size>=3,'alternativa correta varia');
+assert(tnd.avaliacao.every(q=>q.opcoes[q.correta]));
+assert.equal(tnd.avaliacao[1].opcoes[tnd.avaliacao[1].correta],'Chorou, jejuou e orou por dias');
+assert.throws(()=>R(adm.token,'criarTrilhaNeemias'),/já existe/); assert.throws(()=>R(ana.token,'criarTrilhaNeemias'),/Somente a administradora/);
+ok('formação: trilhas só pela admin; cada aluno vê e responde só a sua; avaliação corrigida no servidor; nota mínima; selo automático; admin vê tudo');
 
 // 5) bloqueio e tentativas
 R(adm.token,'salvarUsuario',{ID:ana.usuario.id,Status:'Bloqueado'});

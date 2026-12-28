@@ -63,9 +63,9 @@ document.addEventListener('click', ev => {
 /* ---------------------------- navegação --------------------------- */
 const PAGES = {};
 const TITULOS = { inicio: '', agenda: 'Minha agenda', biblia: 'Bíblia', diario: 'Meu Diário', estudos: 'Estudos Bíblicos',
-  biblioteca: 'Biblioteca', profetas: 'Os Profetas', mapa: 'Mapa Bíblico', mapas: 'Mapas Mentais', escritos: 'Meus Escritos', testemunhos: 'Testemunhos', assistente: 'Assistente IA', busca: 'Buscar', config: 'Configurações' };
+  biblioteca: 'Biblioteca', profetas: 'Os Profetas', mapa: 'Mapa Bíblico', mapas: 'Mapas Mentais', escritos: 'Meus Escritos', testemunhos: 'Testemunhos', assistente: 'Assistente IA', busca: 'Buscar', config: 'Configurações', formacao: 'Formação' };
 const EYEBROWS = { inicio: 'Seu espaço de fé', biblia: 'Palavra', estudos: 'Palavra', profetas: 'Palavra', mapa: 'Palavra', mapas: 'Palavra', diario: 'Minha caminhada', testemunhos: 'Minha caminhada',
-  escritos: 'Minha caminhada', biblioteca: 'Minha caminhada', agenda: 'Organização', assistente: 'Ferramentas', busca: 'Ferramentas', config: 'Ferramentas' };
+  escritos: 'Minha caminhada', biblioteca: 'Minha caminhada', agenda: 'Organização', formacao: 'Ministério', assistente: 'Ferramentas', busca: 'Ferramentas', config: 'Ferramentas' };
 
 async function go(page, params) {
   if (S.dirty && !(await confirmar('Há alterações que ainda não foram salvas. Deseja sair mesmo assim?', { titulo: 'Sair sem salvar?', sim: 'Sair sem salvar' }))) return;
@@ -737,19 +737,19 @@ PAGES.inicio = async (p, tok) => {
       </div>
     </div>
     <div class="grid g4 stats" style="margin:16px 0">
-      <div class="stat"><label class="muted small">Compromissos hoje</label><strong style="display:block;font-size:24px;color:var(--accent)">${hoje}</strong></div>
-      <div class="stat"><label class="muted small">Próximos 14 dias</label><strong style="display:block;font-size:24px;color:var(--accent)">${prox.length}</strong></div>
+      <div class="stat so-admin"><label class="muted small">Compromissos hoje</label><strong style="display:block;font-size:24px;color:var(--accent)">${hoje}</strong></div>
+      <div class="stat so-admin"><label class="muted small">Próximos 14 dias</label><strong style="display:block;font-size:24px;color:var(--accent)">${prox.length}</strong></div>
       <div class="stat"><label class="muted small">Estudos em andamento</label><strong style="display:block;font-size:24px;color:var(--accent)">${d.estudos.length}</strong></div>
       <div class="stat" ${d.sugestoesPendentes ? 'data-act="nav" data-page="assistente" style="cursor:pointer"' : ''}><label class="muted small">Sugestões da IA aguardando</label><strong style="display:block;font-size:24px;color:var(--accent)">${d.sugestoesPendentes}</strong></div>
     </div>
     <div class="btnrow" style="margin-bottom:16px">
       <button class="btn" data-act="nav" data-page="diario" data-params='{"novo":1}'>♡ Nova anotação</button>
       <button class="btn sec" data-act="nav" data-page="estudos" data-params='{"novo":1}'>✧ Novo estudo</button>
-      <button class="btn sec" data-act="nav" data-page="agenda" data-params='{"novo":1}'>▦ Novo compromisso</button>
+      <button class="btn sec so-admin" data-act="nav" data-page="agenda" data-params='{"novo":1}'>▦ Novo compromisso</button>
       <button class="btn sec" data-act="nav" data-page="escritos">✎ Escrever</button>
     </div>
     <div class="grid g2">
-      <div class="panel"><div class="panelhead"><h3>Próximos compromissos</h3><button class="btn sm ghost" data-act="nav" data-page="agenda">Agenda</button></div>
+      <div class="panel so-admin"><div class="panelhead"><h3>Próximos compromissos</h3><button class="btn sm ghost" data-act="nav" data-page="agenda">Agenda</button></div>
         ${prox.length ? prox.slice(0, 5).map(e => { const s = new Date(e.start); return `<div class="linha"><div class="datebox"><b>${s.getDate()}</b><small>${s.toLocaleDateString('pt-BR', { month: 'short' })}</small></div><div class="grow"><strong>${esc(e.title)}</strong><span class="muted small">${s.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} · ${esc(e.category)}</span></div></div>`; }).join('') : '<div class="empty">Nenhum compromisso nos próximos dias.</div>'}</div>
       <div class="panel"><div class="panelhead"><h3>Últimas anotações</h3><button class="btn sm ghost" data-act="nav" data-page="diario">Diário</button></div>
         ${d.diario.length ? d.diario.map(r => `<div class="linha" style="cursor:pointer" data-act="abrir" data-tipo="diario" data-id="${esc(r.ID)}"><span>♡</span><div class="grow"><strong>${esc(r._titulo)}</strong><span class="muted small">${esc([fmtDia(r.Data), r.Categoria].filter(Boolean).join(' · '))}</span></div></div>`).join('') : '<div class="empty">Seu diário está esperando o primeiro registro.</div>'}</div>
@@ -759,6 +759,14 @@ PAGES.inicio = async (p, tok) => {
         ${d.projetos.length ? d.projetos.map(r => `<div class="linha" style="cursor:pointer" data-act="abrir" data-tipo="projetos" data-id="${esc(r.ID)}"><span>✎</span><div class="grow"><strong>${esc(r._titulo)}</strong><span class="muted small">${esc(r['Situação'] || 'Em andamento')}</span></div></div>`).join('') : '<div class="empty">Nenhum projeto ativo.</div>'}</div>
     </div>`;
   if (v.id) carregarMestres($('#mestresHome'), v.id, tok);
+  if (souAdmin()) api('listarConclusoes').then(lista => {
+    const novas = (lista || []).filter(x => !x.visto);
+    if (!novas.length || !vivo(tok)) return;
+    const box = document.createElement('div'); box.className = 'panel'; box.style.marginBottom = '16px';
+    box.innerHTML = `<div class="panelhead"><h3>✠ Novas conclusões na formação <span class="chip st-aguarda">${novas.length}</span></h3><button class="btn sm ghost" data-act="nav" data-page="formacao">Ver todas</button></div>${novas.slice(0, 5).map(linhaConclusao).join('')}`;
+    $('#content').prepend(box);
+    ligarConclusoes(box, () => go('inicio'));
+  }).catch(() => {});
 };
 
 /* ========================== PALAVRA DOS MESTRES ========================== */
@@ -871,6 +879,7 @@ const overlapsDay = (e, day) => { const a = startOfDay(day), b = addDays(a, 1); 
 const hora = d => new Date(d).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
 PAGES.agenda = async (p, tok) => {
+  if (!souAdmin()) { $('#content').innerHTML = '<div class="panel"><div class="empty">A agenda é ligada ao Google Agenda da administradora.</div></div>'; return; }
   if (p.novo) setTimeout(() => editarEvento(null), 50);
   let ini, fim, titulo;
   if (AG.vista === 'mes') {
@@ -1247,10 +1256,12 @@ async function iniciar() {
 function entrarNoApp() {
   $('#acesso').classList.add('hide');
   document.body.classList.toggle('perfil-leitor', S.boot.usuario && S.boot.usuario.perfil === 'Leitor');
+  document.body.classList.toggle('nao-admin', !(S.boot.usuario && S.boot.usuario.perfil === 'Administradora'));
   aplicarTema(S.boot.tema || 'auto');
   desenharUsuario();
   go('inicio');
   atualizarBadgeIA();
+  atualizarBadgeFormacao();
 }
 
 function desenharUsuario() {

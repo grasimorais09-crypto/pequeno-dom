@@ -15,6 +15,7 @@ function gem(p){
       {titulo:'O chamado em Susã',quando:'c. 445 a.C.',descricao:'Neemias ouve sobre Jerusalém e ora.',referencias:['Neemias 1:4'],filhos:[{titulo:'A oração de Neemias',descricao:'Confissão e pedido.',referencias:['Neemias 1:5-11']},{titulo:'Diante do rei',descricao:'Artaxerxes permite a viagem.',referencias:['Neemias 2:1-8']}]},
       {titulo:'A reconstrução',quando:'52 dias',descricao:'O povo reconstrói os muros.',referencias:['Neemias 6:15','Livro Falso 9:9'],filhos:[{titulo:'Oposição',descricao:'Sambalate e Tobias.',referencias:['Neemias 4:1-3']}]},
       {titulo:'A renovação da aliança',quando:'depois dos muros',descricao:'Esdras lê a Lei.',referencias:['Neemias 8:1-3']}]};
+  if (p.includes('AVALIAÇÃO FINAL')) return {questoes:[{pergunta:'O que Neemias fez ao ouvir sobre Jerusalém?',opcoes:['Chorou, jejuou e orou','Partiu no mesmo dia','Escreveu ao rei','Ignorou'],correta:0,explicacao:'Etapa 1'},{pergunta:'Qual o papel da oração na liderança de Neemias?',opcoes:['Nenhum','Vinha antes das decisões','Só no final','Só em público'],correta:1},{pergunta:'Questão ruim',opcoes:['só uma'],correta:0},{pergunta:'Quem se opôs à obra?',opcoes:['Sambalate e Tobias','Esdras','Davi','Ciro'],correta:0}]};
   if (p.includes('Aprofunde o ponto')) return {filhos:[{titulo:'Trabalho e vigilância',descricao:'Com uma mão trabalhavam e com a outra seguravam a arma.',referencias:['Neemias 4:17']},{titulo:'Oração na oposição',descricao:'Neemias ora e coloca guardas.',referencias:['Neemias 4:9']}]};
   if (p.includes('Monte um estudo')) return {titulo:'O profeta Isaías',resumo:'Um estudo sobre a santidade de Deus e o Servo.',contexto:'Isaías profetizou em Judá no século VIII a.C.',
     secoes:[{titulo:'O chamado',explicacao:'Isaías vê a glória de Deus no templo.',pontos:['Santidade','Purificação'],referencias:['Isaías 6:1-8','Livro Falso 2:2']},
@@ -43,7 +44,7 @@ function router(url,o){
   return null;
 }
 const W = makeWorld({ fetch: router });
-W.load(['Code.gs','Db.gs','Biblia.gs','IA.gs','Compartilhar.gs','Backup.gs','Comentarios.gs','Seguranca.gs'].map(f=>D+f));
+W.load(['Code.gs','Db.gs','Biblia.gs','IA.gs','Compartilhar.gs','Backup.gs','Comentarios.gs','Seguranca.gs','Formacao.gs'].map(f=>D+f));
 W.ctx.setupApp();
 function temDate(x){ if (x instanceof Date) return true; if (x && typeof x==='object') return Object.values(x).some(temDate); return false; }
 let html = fs.readFileSync(D+'Index.html','utf8').replace(/<\?!= include\('(\w+)'\); \?>/g,(_,n)=>fs.readFileSync(D+n+'.html','utf8'));
@@ -304,13 +305,73 @@ const calls = [];
   const cod = (await txt('.codigo')).trim(); await shot('35_codigo_usuario'); step('código gerado: '+cod.length+' caracteres');
   await click('[data-act="mailCod"]'); await wait(400); step('e-mails enviados: '+W.mails.length);
   await click('[data-act="fecharModal"]'); await wait(600); await shot('36_usuarios');
+  // Formação (administradora): trilha, etapas, pasta, inscrição
+  await pg.evaluate(()=>go('formacao')); await wait(600); await shot('40_formacao_vazia');
+  await click('[data-act="novaTrilha"]'); await pg.fill('#trTit','Formação de novos líderes'); await pg.fill('#trPub','Novos líderes'); await pg.fill('#trCarga','12');
+  await pg.fill('#trDesc','Uma caminhada para quem vai assumir uma função no ministério.'); await click('#trSalvar'); await wait(800);
+  step('trilha criada: '+await txt('#pageTitle'));
+  await click('#etNova'); await pg.fill('#etTit','O chamado de Neemias');
+  await pg.evaluate(()=>{ const t=document.querySelector('#etCont'); t.value='Neemias ouviu sobre Jerusalém e **orou antes de agir**. =={amarelo}Liderar começa de joelhos.=='; });
+  await pg.fill('#modalBox [name=etRefs]','Ne 1:4; Ne 2:18'); await pg.fill('#etPerg','O que move você a servir?\nComo a oração aparece nas suas decisões?');
+  await shot('41_etapa_editor'); await click('#etSalvar'); await wait(700);
+  await click('#etPasta'); await wait(600); await shot('42_trazer_pasta');
+  const temPasta = await pg.locator('.ip-pasta').count(); if (temPasta) { await click('.ip-pasta'); await wait(800); } else await click('[data-act="fecharModal"]');
+  step('etapas na trilha: '+await pg.locator('.etapa-linha').count()+' (pastas disponíveis: '+temPasta+')');
+  await shot('43_trilha_etapas');
+  await click('[data-act="abaAv"]'); await wait(600); await shot('43b_avaliacao_vazia');
+  await click('#avNova'); await pg.fill('.questao [data-perg]','Por que Neemias orou antes de falar com o rei?');
+  await pg.fill('.questao [data-op="0"]','Para pedir direção a Deus'); await pg.fill('.questao [data-op="1"]','Porque tinha medo de perder o cargo');
+  await pg.fill('.questao [data-op="2"]','Por costume da corte'); await pg.fill('.questao [data-op="3"]','Para ganhar tempo');
+  await click('#avNova'); await pg.locator('.questao [data-perg]').nth(1).fill('Quantos dias levou a reconstrução dos muros?');
+  for (const [k,v] of [[0,'40 dias'],[1,'52 dias'],[2,'7 anos'],[3,'3 meses']]) await pg.locator('.questao').nth(1).locator(`[data-op="${k}"]`).fill(v);
+  await pg.locator('.questao').nth(1).locator('input[type=radio][value="1"]').check(); await wait(300);
+  await pg.fill('#avMin','100'); await shot('43c_avaliacao_editor');
+  await click('#avSalvar'); await wait(800); step('avaliação: '+await txt('.tabs button.on'));
+  await click('#avIA'); await wait(400); await pg.fill('#avQtd','4'); await click('#avQtdOk'); await wait(900);
+  step('IA sugeriu: '+await pg.locator('.questao').count()+' questões'); await shot('43d_avaliacao_ia');
+  await pg.evaluate(()=>{ S.dirty=false; }); await click('[data-act="abaAv"]'); await wait(500);
+  await click('[data-act="abaPe"]'); await wait(600); await click('#peInscrever'); await wait(600);
+  await pg.locator('#inLista input[type=checkbox]:not([disabled])').first().check(); await pg.fill('#inTurma','Turma 2027.1'); await shot('44_inscrever');
+  await click('#inOk'); await wait(800); await shot('45_trilha_pessoas');
+  step('pessoas na trilha: '+await pg.locator('.pessoa-linha').count());
+  await pg.evaluate(()=>go('formacao')); await wait(700); await click('[data-act="trilhaNeemias"]'); await click('#cYes'); await wait(1500);
+  step('trilha Neemias: '+await txt('#pageTitle')+' · etapas='+await pg.locator('.etapa-linha').count()); await shot('45b_trilha_neemias');
+  { const t=W.ctx.entrar('grasiele@exemplo.com','senhaForte123',false).token; const tid=W.ctx.rpc(t,'listarTrilhas',[]).find(x=>x.titulo.startsWith('Neemias')).id;
+    const me=W.ctx.rpc(t,'sessaoAtual',[]).id; W.ctx.rpc(t,'inscreverPessoas',[tid,[me],'']); const ins=W.ctx.rpc(t,'minhaFormacao',[]).find(x=>x.trilhaId===tid).id;
+    await pg.evaluate(i=>go('formacao',{inscricao:i}),ins); await wait(900); await shot('45c_neemias_etapa1');
+    await click('[data-ir="2"]'); await wait(800); await shot('45d_neemias_etapa3'); }
   await click('[data-act="sairApp"]'); await wait(1200); await shot('37_login');
   await click('[data-act="acModo"]'); await wait(300);
   await pg.fill('#aEmail','ana@igreja.com'); await pg.fill('#aCodigo',cod); await pg.fill('#aSenha','anaSenha123'); await pg.fill('#aSenha2','anaSenha123'); await click('#aOk'); await wait(1000);
   step('membro entrou: '+(await txt('#pageTitle'))+' | rodapé: '+(await txt('.userchip')).replace(/\s+/g,' '));
   await pg.evaluate(()=>go('config')); await wait(600); step('abas de config do membro: '+await pg.locator('#content .tabs button').count());
+  step('membro vê Agenda no menu: '+await pg.isVisible('#nav [data-page="agenda"]'));
+  // Formação (aluna)
+  await pg.evaluate(()=>go('formacao')); await wait(700); await shot('46_minha_formacao');
+  await click('.trilha-card'); await wait(800); await shot('47_aluno_etapa');
+  await pg.fill('[data-resp="0"]','Servir a Deus e cuidar das pessoas.'); await pg.fill('[data-resp="1"]','Oro antes de decidir.');
+  await click('#alConcluir'); await wait(900);
+  for (let i=0;i<10 && await pg.locator('#alConcluir').count();i++){ await click('#alConcluir'); await wait(800); }
+  await wait(500);
+  await shot('48_prova'); step('status da aluna: '+(await txt('.trilha-topo .muted.small')));
+  // 1ª tentativa: erra a 2ª questão
+  await pg.locator('.questao.prova').nth(0).locator('.opcao').nth(0).click(); await pg.locator('.questao.prova').nth(1).locator('.opcao').nth(0).click();
+  await click('#pvEnviar'); await click('#cYes'); await wait(1000); await shot('48b_prova_reprovada');
+  step('resultado 1: '+(await txt('.resultado h3')));
+  await pg.locator('.questao.prova').nth(0).locator('.opcao').nth(0).click(); await pg.locator('.questao.prova').nth(1).locator('.opcao').nth(1).click();
+  await click('#pvEnviar'); await click('#cYes'); await wait(1000); await shot('48c_prova_aprovada');
+  step('resultado 2: '+(await txt('.resultado h3')));
+  const admTok = W.ctx.entrar('grasiele@exemplo.com','senhaForte123',false).token;
+  const conc = W.ctx.rpc(admTok,'listarConclusoes',[]);
+  step('admin vê conclusão: '+conc.map(x=>x.nome+' nota '+x.nota+' apto='+x.apto+' tentativas='+x.tentativas).join(' | '));
+  await pg.evaluate(()=>go('formacao')); await wait(700); await shot('49_minha_formacao_cert');
+  await click('.trilha-card .btn'); await wait(900); await shot('50_certificado');
+  step('aluna tem botão de imprimir: '+await pg.locator('#certPdf').count());
+  await pg.emulateMedia({ media:'print' }); await pg.evaluate(()=>{ const c=document.createElement('div'); c.id='certPrint'; document.body.appendChild(c); c.innerHTML=certificadoHtml({nome:'Ana Paula',trilha:'Formação de novos líderes',cargaHoras:12,responsavel:'Grasiele',cargo:'Direção Geral',codigo:'PD-2026-ABC234',emitidoEm:new Date().toISOString(),concluidaEm:new Date().toISOString()}); document.body.classList.add('imprimir-cert'); });
+  await pg.setViewportSize({width:1122,height:793}); await shot('51_certificado_impressao');
+  await pg.evaluate(()=>{ document.body.classList.remove('imprimir-cert'); document.getElementById('certPrint').remove(); }); await pg.emulateMedia({ media:'screen' }); await pg.setViewportSize({width:1360,height:900});
   await pg.setViewportSize({width:390,height:844});
-  for (const [pgn,par] of [['biblioteca',{}],['mapas',{}],['mapa',{}],['profetas',{}],['profetas',{id:'isaias'}],['inicio',{}],['agenda',{}],['diario',{}],['diario',{novo:1}],['estudos',{}],['biblioteca',{novo:1}],['testemunhos',{novo:1}],['escritos',{}],['assistente',{}],['busca',{q:'medo'}],['config',{}],['biblia',{aba:'progresso'}]]) {
+  for (const [pgn,par] of [['biblioteca',{}],['mapas',{}],['mapa',{}],['profetas',{}],['profetas',{id:'isaias'}],['inicio',{}],['formacao',{}],['diario',{}],['diario',{novo:1}],['estudos',{}],['biblioteca',{novo:1}],['testemunhos',{novo:1}],['escritos',{}],['assistente',{}],['busca',{q:'medo'}],['config',{}],['biblia',{aba:'progresso'}]]) {
     await pg.evaluate(([a,b])=>{ S.dirty=false; go(a,b); },[pgn,par]); await wait(700);
     const larg = await pg.evaluate(()=>document.documentElement.scrollWidth);
     if (larg>392) step('ESTOURO no celular: '+pgn+' '+JSON.stringify(par)+' largura='+larg);
@@ -319,6 +380,14 @@ const calls = [];
   await click('.menu-btn'); await wait(300); await click('[data-act="instalar"]'); await wait(300); await shot('38_instalar_mobile');
   await click('[data-act="fecharModal"]'); await click('.menu-btn'); await wait(300); await click('[data-act="sairApp"]'); await wait(1000); await shot('39_login_mobile'); step('após sair: '+(await pg.isVisible('#aEmail')));
 
+  // administradora vê a conclusão no app
+  await pg.setViewportSize({width:1360,height:900});
+  await pg.fill('#aEmail','grasiele@exemplo.com'); await pg.fill('#aSenha','senhaForte123'); await click('#aOk'); await wait(1200);
+  step('badge de conclusões: '+(await txt('#badgeForm')));
+  await pg.evaluate(()=>go('formacao')); await wait(900); await shot('52_admin_conclusoes');
+  await click('[data-concl]'); await wait(900); await shot('53_admin_dados_conclusao');
+  step('dados: '+(await txt('.resumo-concl')).replace(/\s+/g,' '));
+  await click('[data-act="fecharModal"]'); await wait(900); step('badge depois de ver: "'+(await txt('#badgeForm'))+'" oculto='+await pg.locator('#badgeForm.hide').count());
   const naoChamadas = Object.keys(W.ctx).length;
   console.log('\nchamadas ao servidor:', calls.length, '| funções distintas:', new Set(calls).size);
   console.log('ERROS:', errs.length ? errs : 'nenhum');

@@ -1355,4 +1355,512 @@ async function dialogoDocumentoPasta(pasta) {
   };
   desenha();
 }
+
+/* ================================ FORMAÇÃO ================================ */
+const souAdmin = () => !!(S.boot && S.boot.usuario && S.boot.usuario.perfil === 'Administradora');
+const STATUS_INSC = { 'Em andamento': '', 'Aguardando certificado': 'aguarda', 'Avaliação final': 'aguarda', 'Não atingiu a nota': 'nao', 'Concluída': 'ok' };
+const chipNota = x => x.nota == null ? '' : `<span class="chip ${x.apto === 'Sim' ? 'st-ok' : 'st-nao'}">Nota ${x.nota}${x.apto === 'Sim' ? ' · apta' : ' · ainda não'}</span>`;
+async function atualizarBadgeFormacao() {
+  if (!souAdmin()) return;
+  try { const n = await api('conclusoesNovas'); const b = $('#badgeForm'); if (b) { b.textContent = n; b.classList.toggle('hide', !n); } } catch (e) { /* silencioso */ }
+}
+function linhaConclusao(x) {
+  return `<div class="linha conclusao-linha ${x.visto ? '' : 'nova'}" style="cursor:pointer" data-concl="${esc(x.id)}">
+    <div class="avatar">${esc(x.nome.charAt(0).toUpperCase())}</div>
+    <div class="grow"><strong>${esc(x.nome)}${x.visto ? '' : ' <span class="chip st-aguarda">novo</span>'}</strong>
+      <span class="muted small">${esc([x.trilha, x.turma, x.quando ? fmtData(x.quando) : '', x.tentativas ? x.tentativas + ' tentativa(s)' : ''].filter(Boolean).join(' · '))}</span></div>
+    <div class="btnrow" style="gap:6px;justify-content:flex-end">${x.nota != null ? `<b class="nota-grande ${x.apto === 'Sim' ? 'ok' : 'nao'}">${x.nota}</b><span class="muted small">mín. ${x.notaMinima}</span>` : ''}
+      <span class="chip st-${x.apto === 'Sim' || x.status === 'Concluída' ? 'ok' : x.apto === 'Não' ? 'nao' : 'aguarda'}">${x.apto === 'Sim' ? '✓ Apta para assumir' : x.apto === 'Não' ? 'Ainda não atingiu' : esc(x.status)}</span></div></div>`;
+}
+function ligarConclusoes(root, depois) {
+  $$('[data-concl]', root).forEach(el => el.onclick = () => dialogoRespostas(el.dataset.concl, [], depois));
+}
+const refsDeTexto = txt => String(txt || '').split(';').map(x => x.trim()).filter(Boolean).map(x => ({ id: x, label: x }));
+const barraPct = (pct) => `<div class="progress" style="margin:6px 0 4px"><div style="width:${Math.min(100, pct || 0)}%"></div></div>`;
+
+PAGES.formacao = async (p, tok) => {
+  if (p.cert) return paginaCertificado(p.cert, p, tok);
+  if (p.inscricao) return paginaAluno(p.inscricao, p.etapa, tok);
+  if (p.trilha && souAdmin()) return paginaTrilhaAdmin(p.trilha, p.aba || 'etapas', tok);
+  const [minhas, trilhas, conclusoes] = await Promise.all([api('minhaFormacao'), souAdmin() ? api('listarTrilhas') : Promise.resolve(null), souAdmin() ? api('listarConclusoes') : Promise.resolve(null)]);
+  if (!vivo(tok)) return;
+  atualizarBadgeFormacao();
+  const cardMinha = i => `<div class="panel trilha-card" style="--cor:${esc(i.trilha.cor || '#C9A24B')};cursor:pointer" data-act="nav" data-page="formacao" data-params='${esc(JSON.stringify({ inscricao: i.id }))}'>
+      <div class="eyebrow">${esc(i.trilha.publico || 'Trilha de formação')}</div>
+      <h3 style="margin:6px 0 2px">${esc(i.trilha.titulo)}</h3>
+      ${barraPct(i.pct)}<p class="muted small" style="margin:0 0 10px">${i.concluidas} de ${i.total} etapas · ${i.pct}%</p>
+      <div class="btnrow"><span class="chip st-${STATUS_INSC[i.status] || ''}">${esc(i.status)}</span>${chipNota(i)}<span style="flex:1"></span>
+      ${i.certificado ? `<button class="btn sm" data-act="nav" data-page="formacao" data-params='${esc(JSON.stringify({ cert: i.id }))}'>🎓 Certificado</button>` : `<button class="btn sm sec">${i.concluidas ? 'Continuar' : 'Começar'} →</button>`}</div></div>`;
+  let html = '';
+  if (conclusoes) {
+    const novas = conclusoes.filter(x => !x.visto).length;
+    html += `<div class="panel" style="margin-bottom:16px"><div class="panelhead"><h3>Conclusões e avaliações ${novas ? `<span class="chip st-aguarda">${novas} nova(s)</span>` : ''}</h3></div>
+      <p class="muted small" style="margin-top:-4px">Quem terminou uma trilha aparece aqui com a nota da avaliação final e se está apta a assumir uma responsabilidade. Toque para ver todos os dados.</p>
+      ${conclusoes.length ? conclusoes.slice(0, 30).map(linhaConclusao).join('') : '<div class="empty">Ninguém concluiu uma trilha ainda.</div>'}</div>`;
+  }
+  if (trilhas) {
+    html += `<div class="panel" style="margin-bottom:16px"><div class="panelhead"><h3>Trilhas do ministério</h3><div class="btnrow">
+      ${trilhas.some(t => t.titulo === 'Neemias: reedificar e liderar') ? '' : `<button class="btn sm ouro" data-act="${act('trilhaNeemias', async (el) => {
+        if (!(await confirmar('Criar a trilha pronta "Neemias: reedificar e liderar"? São 12 etapas (capítulos 1 a 13) com aplicação para hoje, perguntas de reflexão e avaliação final de 20 questões com nota mínima 80. Você pode editar tudo depois.', { sim: 'Criar trilha', perigo: false }))) return;
+        const r = await ocupado(el, tentar('criarTrilhaNeemias'), 'Criando...');
+        if (r) { toast(`Trilha criada: ${r.etapas} etapas e ${r.questoes} questões.`); go('formacao', { trilha: r.id }); }
+      })}">✠ Trilha pronta de Neemias</button>`}
+      <button class="btn sm" data-act="${act('novaTrilha', () => dialogoTrilha(null))}">＋ Nova trilha</button></div></div>
+      <p class="muted small" style="margin-top:-4px">Monte trilhas para formar pessoas e novos líderes: cada trilha tem etapas (pode trazer uma pasta de estudos inteira), pessoas inscritas, acompanhamento e certificado.</p>
+      ${trilhas.length ? `<div class="grid g3">${trilhas.map(t => `<div class="trilha-card adm" style="--cor:${esc(t.cor || '#C9A24B')}" data-act="nav" data-page="formacao" data-params='${esc(JSON.stringify({ trilha: t.id }))}'>
+        <div class="btnrow" style="gap:6px"><span class="eyebrow">${esc(t.publico || 'Formação')}</span><span style="flex:1"></span><span class="chip">${esc(t.situacao)}</span></div>
+        <h3 style="margin:6px 0 6px">${esc(t.titulo)}</h3>
+        <p class="muted small" style="margin:0">${t.etapas} etapa(s)${t.cargaHoras ? ' · ' + t.cargaHoras + ' h' : ''} · ${t.questoes ? t.questoes + ' questões (mín. ' + t.notaMinima + ')' : '<b class="txt-ouro">sem avaliação</b>'}</p>
+        <p class="muted small" style="margin:2px 0 0">${t.inscritos} inscrita(s) · ${t.concluidos} certificada(s)${t.aguardando ? ` · <b class="txt-ouro">${t.aguardando} aguardando certificado</b>` : ''}</p></div>`).join('')}</div>`
+        : '<div class="empty">Nenhuma trilha ainda. Crie a primeira — por exemplo, "Formação de novos líderes".</div>'}</div>`;
+  }
+  if (minhas.length || !trilhas) {
+    html += `<div class="panel"><div class="panelhead"><h3>Minha formação</h3></div>
+      ${minhas.length ? `<div class="grid g3">${minhas.map(cardMinha).join('')}</div>` : '<div class="empty">Você ainda não está em nenhuma trilha de formação. Quando a liderança inscrever você, ela aparece aqui.</div>'}</div>`;
+  }
+  $('#content').innerHTML = html;
+  ligarConclusoes($('#content'), () => go('formacao'));
+};
+
+function dialogoTrilha(t, depois) {
+  const nomeAdm = (S.boot.usuario && S.boot.usuario.nome) || '';
+  const cor0 = (t && t.cor) || '#C9A24B';
+  const cores = ['#C9A24B', ...CORES_PASTA];
+  openModal(`<h2>${t ? 'Editar trilha' : 'Nova trilha de formação'}</h2>
+    <div class="formgrid">
+      <div class="field full"><label>Nome da trilha *</label><input id="trTit" maxlength="120" value="${esc(t ? t.titulo : '')}" placeholder="Ex.: Formação de novos líderes" autofocus></div>
+      <div class="field"><label>Para quem</label><input id="trPub" maxlength="80" value="${esc(t ? t.publico : '')}" placeholder="Ex.: Novos líderes, Recepção, Professores"></div>
+      <div class="field"><label>Carga horária (horas)</label><input id="trCarga" type="number" min="0" max="2000" value="${esc(t ? t.cargaHoras || '' : '')}" placeholder="Ex.: 12"></div>
+      <div class="field full"><label>Descrição</label><textarea id="trDesc" rows="3" placeholder="O que a pessoa vai aprender e viver nesta trilha">${esc(t ? t.descricao : '')}</textarea></div>
+      <div class="field"><label>Quem assina o certificado</label><input id="trResp" maxlength="80" value="${esc(t ? t.responsavel || nomeAdm : nomeAdm)}"></div>
+      <div class="field"><label>Cargo de quem assina</label><input id="trCargo" maxlength="80" value="${esc(t ? t.cargo || 'Direção Geral' : 'Direção Geral')}"></div>
+      <div class="field"><label>Situação</label><select id="trSit">${['Ativa', 'Rascunho', 'Arquivada'].map(x => `<option ${(t ? t.situacao : 'Ativa') === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
+      <div class="field"><label>Cor</label><div class="cores-pasta">${cores.map(c => `<button type="button" class="cor-pasta ${c === cor0 ? 'on' : ''}" data-cor="${c}" style="background:${c}"></button>`).join('')}</div></div>
+    </div>
+    <div class="btnrow" style="margin-top:16px;justify-content:flex-end"><button class="btn sec" data-act="fecharModal">Cancelar</button><button class="btn" id="trSalvar">${t ? 'Salvar' : 'Criar trilha'}</button></div>`, { tamanho: 'wide' });
+  let cor = cor0;
+  $$('.cor-pasta').forEach(b => b.onclick = () => { cor = b.dataset.cor; $$('.cor-pasta').forEach(x => x.classList.toggle('on', x === b)); });
+  $('#trSalvar').onclick = async () => {
+    const d = { 'Título': $('#trTit').value.trim(), 'Público': $('#trPub').value.trim(), CargaHoras: $('#trCarga').value, 'Descrição': $('#trDesc').value.trim(),
+      'Responsável': $('#trResp').value.trim(), Cargo: $('#trCargo').value.trim(), 'Situação': $('#trSit').value, Cor: cor };
+    if (!d['Título']) return toast('Dê um nome para a trilha.', 'error');
+    if (t) d.ID = t.id;
+    const r = await ocupado($('#trSalvar'), tentar('salvarTrilha', d), 'Salvando...');
+    if (!r) return;
+    closeModal(); toast(t ? 'Trilha atualizada.' : 'Trilha criada. Agora inclua as etapas.');
+    if (depois) depois(r); else go('formacao', { trilha: r.id });
+  };
+}
+
+async function paginaTrilhaAdmin(id, aba, tok) {
+  const d = await api('obterTrilhaAdmin', id);
+  if (!vivo(tok)) return;
+  const t = d.trilha;
+  setTitulo(t.titulo, 'Formação');
+  const turmas = [...new Set(d.pessoas.map(x => x.turma).filter(Boolean))].sort();
+  const recarregar = (a) => go('formacao', { trilha: id, aba: a || aba });
+  $('#content').innerHTML = `
+    <div class="panel trilha-topo" style="--cor:${esc(t.cor || '#C9A24B')};margin-bottom:16px">
+      <div class="btnrow"><button class="btn sm ghost" data-act="nav" data-page="formacao">← Trilhas</button><span style="flex:1"></span>
+        <button class="btn sm sec" id="trEditar">Editar</button><button class="btn sm danger" id="trExcluir">Excluir</button></div>
+      <div class="eyebrow" style="margin-top:10px">${esc(t.publico || 'Trilha de formação')}</div>
+      <h2 class="serif" style="margin:4px 0 6px;font-size:30px">${esc(t.titulo)}</h2>
+      ${t.descricao ? `<p class="muted" style="margin:0 0 8px;max-width:760px">${esc(t.descricao)}</p>` : ''}
+      <div><span class="chip">${esc(t.situacao)}</span><span class="chip">${d.etapas.length} etapa(s)</span>${t.cargaHoras ? `<span class="chip">${t.cargaHoras} h</span>` : ''}<span class="chip">${d.pessoas.length} pessoa(s)</span><span class="chip">Assina: ${esc(t.responsavel || '—')}</span></div>
+    </div>
+    <div class="tabs"><button class="${aba === 'etapas' ? 'on' : ''}" data-act="${act('abaEt', () => recarregar('etapas'))}">Etapas</button><button class="${aba === 'avaliacao' ? 'on' : ''}" data-act="${act('abaAv', () => recarregar('avaliacao'))}">Avaliação final ${d.avaliacao.length ? '(' + d.avaliacao.length + ')' : ''}</button><button class="${aba === 'pessoas' ? 'on' : ''}" data-act="${act('abaPe', () => recarregar('pessoas'))}">Pessoas e acompanhamento</button></div>
+    <div id="trCorpo"></div>`;
+  $('#trEditar').onclick = () => dialogoTrilha(t, () => recarregar());
+  $('#trExcluir').onclick = async () => {
+    if (!(await confirmar(`Excluir a trilha "${t.titulo}"? As pessoas deixam de vê-la. Os dados ficam guardados na planilha.`, { sim: 'Excluir trilha' }))) return;
+    if (await tentar('excluirTrilha', id)) { toast('Trilha excluída.'); go('formacao'); }
+  };
+  const corpo = $('#trCorpo');
+  if (aba === 'etapas') {
+    corpo.innerHTML = `<div class="panel"><div class="panelhead"><h3>Etapas da trilha</h3><div class="btnrow">
+        <button class="btn sm sec" id="etPasta">📁 Trazer de uma pasta de estudos</button><button class="btn sm" id="etNova">＋ Nova etapa</button></div></div>
+      ${d.etapas.length ? d.etapas.map((e, i) => `<div class="linha etapa-linha"><div class="etapa-num">${i + 1}</div>
+        <div class="grow"><strong>${esc(e.titulo)}</strong><span class="muted small">${esc([e.referencias, e.perguntas.length ? e.perguntas.length + ' pergunta(s) para reflexão' : '', e.estudoId ? 'veio de um estudo' : ''].filter(Boolean).join(' · ')) || 'Sem referências'}</span></div>
+        <div class="btnrow" style="gap:4px;flex-wrap:nowrap"><button class="btn sm ghost" title="Subir" data-sobe="${i}" ${i ? '' : 'disabled'}>↑</button><button class="btn sm ghost" title="Descer" data-desce="${i}" ${i < d.etapas.length - 1 ? '' : 'disabled'}>↓</button>
+        <button class="btn sm sec" data-edita="${i}">Editar</button><button class="btn sm ghost" title="Excluir" data-tira="${i}">✕</button></div></div>`).join('')
+        : '<div class="empty">Nenhuma etapa ainda. Crie as etapas ou traga os estudos de uma pasta — cada estudo vira uma etapa.</div>'}</div>`;
+    $('#etNova').onclick = () => dialogoEtapa(id, null, () => recarregar('etapas'));
+    $('#etPasta').onclick = () => dialogoImportarPasta(id, () => recarregar('etapas'));
+    $$('[data-edita]', corpo).forEach(b => b.onclick = () => dialogoEtapa(id, d.etapas[b.dataset.edita], () => recarregar('etapas')));
+    $$('[data-tira]', corpo).forEach(b => b.onclick = async () => {
+      const e = d.etapas[b.dataset.tira];
+      if (!(await confirmar(`Excluir a etapa "${e.titulo}"?`, { sim: 'Excluir' }))) return;
+      if (await tentar('excluirEtapa', e.id)) recarregar('etapas');
+    });
+    const mover = async (i, j) => {
+      const ids = d.etapas.map(e => e.id); [ids[i], ids[j]] = [ids[j], ids[i]];
+      if (await tentar('reordenarEtapas', id, ids)) recarregar('etapas');
+    };
+    $$('[data-sobe]', corpo).forEach(b => b.onclick = () => mover(+b.dataset.sobe, +b.dataset.sobe - 1));
+    $$('[data-desce]', corpo).forEach(b => b.onclick = () => mover(+b.dataset.desce, +b.dataset.desce + 1));
+  } else if (aba === 'avaliacao') {
+    editorAvaliacao(corpo, id, t, d, () => recarregar('avaliacao'));
+  } else {
+    const filtro = S.params.turma || '';
+    const lista = d.pessoas.filter(x => !filtro || x.turma === filtro);
+    corpo.innerHTML = `<div class="panel"><div class="panelhead"><h3>Pessoas inscritas</h3><div class="btnrow">
+        ${turmas.length ? `<select id="peTurma" style="width:auto"><option value="">Todas as turmas</option>${turmas.map(x => `<option ${x === filtro ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>` : ''}
+        <button class="btn sm" id="peInscrever">＋ Inscrever pessoas</button></div></div>
+      ${lista.length ? lista.map(x => `<div class="linha pessoa-linha"><div class="avatar">${esc(x.nome.charAt(0).toUpperCase())}</div>
+        <div class="grow"><strong>${esc(x.nome)}</strong><span class="muted small">${esc([x.turma, 'desde ' + fmtData(x.inscritoEm)].filter(Boolean).join(' · '))}</span>
+          ${barraPct(x.pct)}<span class="muted small">${x.concluidas} de ${x.total} etapas</span></div>
+        <div class="btnrow" style="gap:6px;justify-content:flex-end"><span class="chip st-${STATUS_INSC[x.status] || ''}">${esc(x.status)}</span>${chipNota(x)}
+          <button class="btn sm sec" data-resp="${esc(x.id)}">Ver dados e mentoria</button>
+          ${x.certificado ? `<button class="btn sm" data-vercert="${esc(x.id)}">🎓 Certificado</button>` : `<button class="btn sm ${x.status === 'Aguardando certificado' ? '' : 'sec'}" data-emitir="${esc(x.id)}">Emitir certificado</button>`}
+          <button class="btn sm ghost" title="Tirar da trilha" data-remover="${esc(x.id)}">✕</button></div></div>`).join('')
+        : '<div class="empty">Ninguém inscrito ainda. Toque em "Inscrever pessoas" — a pessoa precisa ter acesso ao app (Configurações → Usuários).</div>'}</div>`;
+    if ($('#peTurma')) $('#peTurma').onchange = () => go('formacao', { trilha: id, aba: 'pessoas', turma: $('#peTurma').value });
+    $('#peInscrever').onclick = () => dialogoInscrever(id, d.pessoas, turmas, () => recarregar('pessoas'));
+    $$('[data-resp]', corpo).forEach(b => b.onclick = () => dialogoRespostas(b.dataset.resp, turmas, () => recarregar('pessoas')));
+    $$('[data-vercert]', corpo).forEach(b => b.onclick = () => go('formacao', { cert: b.dataset.vercert, voltar: id }));
+    $$('[data-emitir]', corpo).forEach(b => b.onclick = async () => {
+      const x = d.pessoas.find(y => y.id === b.dataset.emitir);
+      const falta = x.total - x.concluidas;
+      if (!(await confirmar(falta > 0 ? `${x.nome} ainda tem ${falta} etapa(s) por concluir. Emitir o certificado mesmo assim?` : `Emitir o certificado de ${x.nome}?`, { sim: 'Emitir certificado', perigo: false }))) return;
+      const r = await ocupado(b, tentar('emitirCertificado', x.id), 'Emitindo...');
+      if (r) { toast('Certificado emitido: ' + r.codigo); go('formacao', { cert: x.id, voltar: id }); }
+    });
+    $$('[data-remover]', corpo).forEach(b => b.onclick = async () => {
+      const x = d.pessoas.find(y => y.id === b.dataset.remover);
+      if (!(await confirmar(`Tirar ${x.nome} desta trilha?`, { sim: 'Tirar da trilha' }))) return;
+      if (await tentar('removerInscricao', x.id)) recarregar('pessoas');
+    });
+  }
+}
+
+function dialogoEtapa(trilhaId, e, depois) {
+  openModal(`<h2>${e ? 'Editar etapa' : 'Nova etapa'}</h2>
+    <div class="field"><label>Título *</label><input id="etTit" maxlength="140" value="${esc(e ? e.titulo : '')}" placeholder="Ex.: O chamado de Neemias" autofocus></div>
+    <div class="field" style="margin-top:10px"><label>Conteúdo da etapa</label><textarea id="etCont" class="rico" rows="10" placeholder="O ensino desta etapa: texto, explicação, aplicação...">${esc(e ? e.conteudo : '')}</textarea></div>
+    <div class="field" style="margin-top:10px"><label>Referências bíblicas</label>${campoRefs('etRefs', e ? e.referencias : '')}</div>
+    <div class="field" style="margin-top:10px"><label>Perguntas para reflexão (uma por linha)</label><textarea id="etPerg" rows="4" placeholder="O que esta passagem ensina sobre liderança?&#10;Como aplicar isso na sua vida esta semana?">${esc(e ? e.perguntas.join('\n') : '')}</textarea></div>
+    <div class="btnrow" style="margin-top:16px;justify-content:flex-end"><button class="btn sec" data-act="fecharModal">Cancelar</button><button class="btn" id="etSalvar">Salvar etapa</button></div>`, { tamanho: 'wide' });
+  ativarRico($('#etCont'));
+  ligarRefs($('#modalBox'));
+  $('#etSalvar').onclick = async () => {
+    const d = { 'Título': $('#etTit').value.trim(), 'Conteúdo': $('#etCont').value, 'Referências': $('#modalBox [name=etRefs]').value.trim(), Perguntas: $('#etPerg').value.trim() };
+    if (!d['Título']) return toast('Dê um título para a etapa.', 'error');
+    if (e) d.ID = e.id; else d.TrilhaId = trilhaId;
+    const r = await ocupado($('#etSalvar'), tentar('salvarEtapa', d), 'Salvando...');
+    if (!r) return;
+    closeModal(); toast('Etapa salva.'); depois && depois();
+  };
+}
+
+async function dialogoImportarPasta(trilhaId, depois) {
+  openModal(`<h2>Trazer estudos de uma pasta</h2><p class="muted small" style="margin-top:-4px">Cada estudo da pasta vira uma etapa, na mesma ordem. Os estudos que já estão na trilha são pulados. Depois você pode incluir perguntas em cada etapa.</p>
+    <div id="ipLista"><div class="loading"><span class="spinner"></span></div></div>`);
+  await carregarPastas();
+  if (!$('#ipLista')) return;
+  $('#ipLista').innerHTML = PASTAS.length ? PASTAS.map(x => `<button class="linha ip-pasta" data-p="${esc(x.id)}" style="width:100%;text-align:left;background:none;border:0;cursor:pointer"><span style="color:${esc(x.cor || '#C9A24B')}">📁</span><div class="grow"><strong>${esc(x.nome)}</strong><span class="muted small">${esc(String(x.total != null ? x.total + ' estudo(s)' : ''))}</span></div><span class="muted">→</span></button>`).join('')
+    : '<div class="empty">Você ainda não tem pastas de estudos. Crie em Estudos Bíblicos.</div>';
+  $$('.ip-pasta').forEach(b => b.onclick = async () => {
+    const r = await ocupado(b, tentar('importarPastaNaTrilha', trilhaId, b.dataset.p), 'Trazendo...');
+    if (!r) return;
+    closeModal(); toast(`${r.criadas} etapa(s) criada(s)${r.puladas ? `, ${r.puladas} já estavam na trilha` : ''}.`); depois && depois();
+  });
+}
+
+async function dialogoInscrever(trilhaId, inscritos, turmas, depois) {
+  openModal(`<h2>Inscrever pessoas</h2><div id="inLista"><div class="loading"><span class="spinner"></span></div></div>`, { tamanho: 'wide' });
+  const us = await tentar('listarUsuarios');
+  if (!us || !$('#inLista')) return;
+  const ja = new Set(inscritos.map(x => x.usuarioId));
+  const livres = us.filter(u => u.status !== 'Bloqueado');
+  $('#inLista').innerHTML = `<p class="muted small" style="margin-top:-4px">Só aparecem pessoas que têm acesso ao app. Para incluir alguém novo, cadastre em Configurações → Usuários (o perfil Leitor é o mais indicado para alunos: lê o material e tem o próprio diário, que só ela vê).</p>
+    <div class="field"><label>Turma (opcional)</label><input id="inTurma" list="inTurmas" maxlength="80" placeholder="Ex.: Turma 2027.1"><datalist id="inTurmas">${turmas.map(t => `<option value="${esc(t)}">`).join('')}</datalist></div>
+    <div class="trazer-lista" style="margin-top:10px">${livres.map(u => `<label class="trazer-item ${ja.has(u.id) ? 'ja' : ''}"><input type="checkbox" value="${esc(u.id)}" ${ja.has(u.id) ? 'disabled' : ''}>
+      <div class="grow"><b>${esc(u.nome)}</b><div class="muted small">${esc(u.email)} · ${esc(u.perfil)}${ja.has(u.id) ? ' · já está na trilha' : ''}</div></div></label>`).join('')}</div>
+    <div class="btnrow" style="margin-top:14px;justify-content:flex-end"><button class="btn sec" data-act="fecharModal">Cancelar</button><button class="btn" id="inOk">Inscrever</button></div>`;
+  $('#inOk').onclick = async () => {
+    const ids = $$('#inLista input[type=checkbox]:checked').map(i => i.value);
+    if (!ids.length) return toast('Marque pelo menos uma pessoa.', 'error');
+    const r = await ocupado($('#inOk'), tentar('inscreverPessoas', trilhaId, ids, $('#inTurma').value.trim()), 'Inscrevendo...');
+    if (!r) return;
+    closeModal(); toast(`${r.inscritas} pessoa(s) inscrita(s).`); depois && depois();
+  };
+}
+
+async function dialogoRespostas(inscricaoId, turmas, depois) {
+  openModal('<div class="loading"><span class="spinner"></span></div>', { tamanho: 'wide' });
+  const r = await tentar('respostasDaInscricao', inscricaoId);
+  if (!r) return closeModal();
+  if (!r.inscricao.visto && (r.inscricao.avaliadoEm || r.inscricao.certificado || r.inscricao.status === 'Aguardando certificado')) { api('marcarConclusaoVista', inscricaoId).then(atualizarBadgeFormacao).catch(() => {}); }
+  const ins = r.inscricao;
+  $('#modalBox').innerHTML = `<h2>${esc(r.nome)}</h2>
+    <p class="muted" style="margin:-6px 0 12px">${esc(r.trilha)}</p>
+    <div class="resumo-concl">
+      <div><span class="muted small">Etapas</span><b>${ins.concluidas}/${ins.total}</b></div>
+      <div><span class="muted small">Nota final</span><b class="${ins.apto === 'Sim' ? 'ok' : ins.apto === 'Não' ? 'nao' : ''}">${ins.nota == null ? '—' : ins.nota}</b><span class="muted small">mínima ${r.notaMinima}</span></div>
+      <div><span class="muted small">Tentativas</span><b>${ins.tentativas || 0}</b></div>
+      <div><span class="muted small">Situação</span><b class="${ins.apto === 'Sim' ? 'ok' : ins.apto === 'Não' ? 'nao' : ''}" style="font-size:17px">${ins.apto === 'Sim' ? '✓ Apta para assumir' : ins.apto === 'Não' ? 'Ainda não atingiu' : esc(ins.status)}</b></div>
+      <div><span class="muted small">Inscrita em</span><b style="font-size:15px">${esc(fmtData(ins.inscritoEm))}</b>${ins.concluidaEm ? `<span class="muted small">concluiu ${esc(fmtData(ins.concluidaEm))}</span>` : ''}</div>
+      ${ins.certificado ? `<div><span class="muted small">Certificado</span><b style="font-size:14px">${esc(ins.certificado)}</b></div>` : ''}
+    </div>
+    <div class="formgrid"><div class="field"><label>Turma</label><input id="rsTurma" list="rsTurmas" value="${esc(r.turma)}" maxlength="80"><datalist id="rsTurmas">${turmas.map(t => `<option value="${esc(t)}">`).join('')}</datalist></div></div>
+    <div class="field" style="margin-top:10px"><label>Anotações de mentoria (só você vê)</label><textarea id="rsMent" rows="4" placeholder="Encontros, pontos de cuidado, dons percebidos, próximos passos...">${esc(r.mentoria)}</textarea></div>
+    ${r.provas.length ? `<h3 style="margin:18px 0 6px">Avaliação final</h3>${r.provas.slice().reverse().map((pv, k) => `<details class="resp-etapa" ${k ? '' : 'open'}><summary class="btnrow" style="cursor:pointer"><b>${k ? 'Tentativa ' + (r.provas.length - k) : 'Última tentativa'} · ${esc(fmtDataHora(pv.data))}</b><span style="flex:1"></span><span class="chip ${pv.apto ? 'st-ok' : 'st-nao'}">Nota ${pv.nota} · ${pv.acertos}/${pv.total} acertos</span></summary>
+      ${pv.itens.map((it, i) => `<div class="prova-item ${it.certa ? 'ok' : 'nao'}"><b>${i + 1}. ${esc(it.pergunta)}</b><div class="small">${it.certa ? '✓' : '✗'} Respondeu: ${esc(it.escolhida)}${it.certa ? '' : ` · <span class="muted">correta: ${esc(it.correta)}</span>`}</div></div>`).join('')}</details>`).join('')}` : ''}
+    <h3 style="margin:18px 0 6px">Respostas de reflexão por etapa</h3>
+    ${r.etapas.map((e, i) => `<div class="resp-etapa"><div class="btnrow"><b>${i + 1}. ${esc(e.titulo)}</b><span style="flex:1"></span>${e.concluidaEm ? `<span class="chip st-ok">✓ ${esc(fmtData(e.concluidaEm))}</span>` : '<span class="chip">pendente</span>'}</div>
+      ${e.perguntas.length ? e.perguntas.map((q, k) => `<p class="small" style="margin:8px 0 2px"><b>${esc(q)}</b></p><p class="small resp-txt">${e.respostas[k] ? esc(e.respostas[k]).replace(/\n/g, '<br>') : '<span class="muted">sem resposta</span>'}</p>`).join('')
+        : (e.respostas[0] ? `<p class="small resp-txt">${esc(e.respostas[0]).replace(/\n/g, '<br>')}</p>` : '<p class="muted small">Sem perguntas nesta etapa.</p>')}</div>`).join('')}
+    <div class="btnrow" style="margin-top:16px;justify-content:flex-end"><button class="btn sec" data-act="fecharModal">Fechar</button><button class="btn" id="rsSalvar">Salvar mentoria</button></div>`;
+  $('#rsSalvar').onclick = async () => {
+    const ok = await ocupado($('#rsSalvar'), tentar('salvarMentoria', inscricaoId, $('#rsMent').value, $('#rsTurma').value), 'Salvando...');
+    if (ok) { closeModal(); toast('Mentoria salva.'); }
+  };
+  modalAoFechar = () => { if (S.page === 'formacao') depois && depois(); };
+}
+
+/* ------------------------- avaliação final (editor) ------------------------- */
+function editorAvaliacao(corpo, trilhaId, t, d, recarregar) {
+  let qs = JSON.parse(JSON.stringify(d.avaliacao || []));
+  let minima = t.notaMinima == null ? 80 : t.notaMinima;
+  const LET = 'ABCDEF';
+  const desenhar = () => {
+    corpo.innerHTML = `<div class="panel"><div class="panelhead"><h3>Avaliação final</h3><div class="btnrow">
+        <button class="btn sm ia" id="avIA">✦ Gerar com IA</button><button class="btn sm sec" id="avNova">＋ Questão</button></div></div>
+      <p class="muted small" style="margin-top:-4px">Liberada para a pessoa depois que ela conclui todas as etapas. A correção é automática; o gabarito nunca aparece para o aluno. Quem atinge a nota mínima fica marcada como <b>apta</b> e recebe o certificado interno.</p>
+      <div class="field" style="max-width:220px"><label>Nota mínima para aprovação (0 a 100)</label><input id="avMin" type="number" min="0" max="100" value="${esc(minima)}"></div>
+      <div id="avLista">${qs.length ? qs.map((q, i) => `<div class="questao" data-q="${i}">
+        <div class="btnrow"><b class="etapa-num">${i + 1}</b><textarea data-perg rows="2" placeholder="Enunciado da questão" style="flex:1">${esc(q.pergunta)}</textarea><button class="btn sm ghost" data-del title="Excluir questão">✕</button></div>
+        ${q.opcoes.map((o, k) => `<label class="opcao ${q.correta === k ? 'certa' : ''}"><input type="radio" name="c${i}" value="${k}" ${q.correta === k ? 'checked' : ''} title="Esta é a correta"><span class="letra">${LET[k]}</span><input data-op="${k}" value="${esc(o)}" placeholder="Alternativa ${LET[k]}">${q.opcoes.length > 2 ? `<button type="button" class="btn sm ghost" data-delop="${k}" title="Tirar alternativa">−</button>` : ''}</label>`).join('')}
+        ${q.opcoes.length < 6 ? '<button type="button" class="btn sm ghost" data-addop>＋ alternativa</button>' : ''}
+        <input data-expl value="${esc(q.explicacao || '')}" placeholder="Explicação (opcional, só você vê)" style="margin-top:6px"></div>`).join('')
+        : '<div class="empty">Nenhuma questão ainda. Use "Gerar com IA" para montar a partir do conteúdo das etapas e depois revise, ou crie uma a uma.</div>'}</div>
+      <div class="btnrow" style="margin-top:14px;justify-content:flex-end">${qs.length ? '<span class="muted small" id="avAviso"></span>' : ''}<button class="btn" id="avSalvar">Salvar avaliação</button></div></div>`;
+    $$('.questao', corpo).forEach(box => {
+      const i = +box.dataset.q;
+      box.querySelector('[data-perg]').oninput = e => { qs[i].pergunta = e.target.value; S.dirty = true; };
+      box.querySelector('[data-expl]').oninput = e => { qs[i].explicacao = e.target.value; S.dirty = true; };
+      $$('[data-op]', box).forEach(inp => inp.oninput = () => { qs[i].opcoes[+inp.dataset.op] = inp.value; S.dirty = true; });
+      $$('input[type=radio]', box).forEach(rd => rd.onchange = () => { qs[i].correta = +rd.value; S.dirty = true; desenhar(); });
+      $$('[data-delop]', box).forEach(b => b.onclick = () => { const k = +b.dataset.delop; qs[i].opcoes.splice(k, 1); if (qs[i].correta === k) qs[i].correta = 0; else if (qs[i].correta > k) qs[i].correta--; desenhar(); });
+      const add = box.querySelector('[data-addop]'); if (add) add.onclick = () => { qs[i].opcoes.push(''); desenhar(); };
+      box.querySelector('[data-del]').onclick = () => { qs.splice(i, 1); S.dirty = true; desenhar(); };
+    });
+    $('#avMin').oninput = e => { minima = e.target.value; S.dirty = true; };
+    $('#avNova').onclick = () => { qs.push({ pergunta: '', opcoes: ['', '', '', ''], correta: 0, explicacao: '' }); desenhar(); const l = $$('.questao', corpo).pop(); if (l) { l.scrollIntoView({ block: 'center' }); l.querySelector('[data-perg]').focus(); } };
+    $('#avIA').onclick = async () => {
+      if (!iaPronta()) return;
+      const n = await new Promise(res => {
+        openModal(`<h2>Gerar avaliação com IA</h2><p class="muted small">A IA lê o conteúdo das ${d.etapas.length} etapas e sugere questões. Nada é salvo: você revisa, ajusta e salva.</p>
+          <div class="field"><label>Quantas questões?</label><input id="avQtd" type="number" min="3" max="20" value="10"></div>
+          ${qs.length ? '<p class="notice">As questões novas entram no lugar das atuais (só depois que você salvar).</p>' : ''}
+          <div class="btnrow" style="margin-top:14px;justify-content:flex-end"><button class="btn sec" data-act="fecharModal">Cancelar</button><button class="btn" id="avQtdOk">Gerar</button></div>`, { aoFechar: () => res(0) });
+        $('#avQtdOk').onclick = () => { const v = +$('#avQtd').value || 10; modalAoFechar = null; closeModal(); res(v); };
+      });
+      if (!n) return;
+      const r = await ocupado($('#avIA'), tentar('gerarAvaliacaoIA', trilhaId, n), 'Gerando...');
+      if (!r) return;
+      qs = r.questoes; S.dirty = true; desenhar();
+      toast(`${qs.length} questões sugeridas. Revise e toque em Salvar avaliação.`);
+    };
+    $('#avSalvar').onclick = async () => {
+      const r = await ocupado($('#avSalvar'), tentar('salvarAvaliacao', trilhaId, qs, Number(minima)), 'Salvando...');
+      if (!r) return;
+      S.dirty = false; toast(`Avaliação salva: ${r.questoes} questão(ões), nota mínima ${minima}.`); recarregar();
+    };
+  };
+  desenhar();
+}
+
+async function paginaAluno(inscricaoId, etapaId, tok) {
+  const d = await api('abrirMinhaTrilha', inscricaoId);
+  if (!vivo(tok)) return;
+  const t = d.trilha, ins = d.inscricao;
+  setTitulo(t.titulo, 'Minha formação');
+  const minha = S.boot.usuario && String(S.boot.usuario.id) === ins.usuarioId;
+  if (!d.etapas.length) { $('#content').innerHTML = '<div class="panel"><div class="empty">Esta trilha ainda não tem etapas.</div></div>'; return; }
+  const av = d.avaliacao;
+  if (etapaId === 'prova' && av) return paginaProva(inscricaoId, d, tok);
+  let idx = Math.max(0, d.etapas.findIndex(e => e.id === etapaId));
+  if (!etapaId) { const p = d.etapas.findIndex(e => !e.concluidaEm); if (p === -1 && av && ins.apto !== 'Sim') return paginaProva(inscricaoId, d, tok); idx = p === -1 ? 0 : p; }
+  const e = d.etapas[idx];
+  const perguntas = e.perguntas.length ? e.perguntas : ['O que Deus falou com você nesta etapa? (anotação livre)'];
+  const ir = i => go('formacao', { inscricao: inscricaoId, etapa: d.etapas[i].id });
+  $('#content').innerHTML = `
+    <div class="panel trilha-topo" style="--cor:${esc(t.cor || '#C9A24B')};margin-bottom:16px">
+      <div class="btnrow"><button class="btn sm ghost" data-act="nav" data-page="formacao">← Minha formação</button><span style="flex:1"></span>
+        ${ins.certificado ? `<button class="btn sm" data-act="nav" data-page="formacao" data-params='${esc(JSON.stringify({ cert: inscricaoId }))}'>🎓 Ver certificado</button>` : ''}</div>
+      <div class="eyebrow" style="margin-top:10px">${esc(t.publico || 'Trilha de formação')}</div>
+      <h2 class="serif" style="margin:4px 0 6px;font-size:28px">${esc(t.titulo)}</h2>
+      ${barraPct(ins.pct)}<p class="muted small" style="margin:0">${ins.concluidas} de ${ins.total} etapas concluídas · ${esc(ins.status)}</p>
+      ${ins.status === 'Aguardando certificado' ? '<p class="notice" style="margin-top:10px">🎉 Você concluiu todas as etapas! Seu certificado será emitido pela liderança.</p>' : ''}
+      ${ins.apto === 'Sim' ? `<p class="notice ok" style="margin-top:10px">✓ Aprovada na avaliação final com nota <b>${ins.nota}</b>. Você concluiu esta trilha.</p>` : ''}
+    </div>
+    <div class="aluno-grid">
+      <div class="panel etapas-lado">${d.etapas.map((x, i) => `<button class="etapa-item ${i === idx ? 'on' : ''} ${x.concluidaEm ? 'feita' : ''}" data-ir="${i}"><span class="etapa-num">${x.concluidaEm ? '✓' : i + 1}</span><span>${esc(x.titulo)}</span></button>`).join('')}${itemProva(d)}</div>
+      <div class="panel">
+        <div class="eyebrow">Etapa ${idx + 1} de ${d.etapas.length}</div>
+        <h2 class="serif" style="margin:4px 0 10px;font-size:28px">${esc(e.titulo)}</h2>
+        ${e.referencias ? `<div style="margin-bottom:10px">${chipsRefs(refsDeTexto(e.referencias))}</div>` : ''}
+        <div class="etapa-texto">${e.conteudo ? ricoHtml(e.conteudo) : '<p class="muted">Esta etapa não tem texto: leia as passagens indicadas e responda abaixo.</p>'}</div>
+        <div class="reflexao"><h3 style="margin:0 0 8px">Para reflexão</h3>
+          ${perguntas.map((q, k) => `<div class="field" style="margin-top:10px"><label>${esc(q)}</label><textarea data-resp="${k}" rows="3" ${minha ? '' : 'disabled'}>${esc(e.respostas[k] || '')}</textarea></div>`).join('')}</div>
+        <div class="btnrow" style="margin-top:16px">
+          ${idx ? '<button class="btn sm ghost" id="alAnt">← Anterior</button>' : ''}<span style="flex:1"></span>
+          ${minha ? `<button class="btn sec" id="alSalvar">Salvar respostas</button>
+          ${e.concluidaEm ? '<button class="btn ghost" id="alDesfazer">Desmarcar conclusão</button>' : '<button class="btn" id="alConcluir">✓ Concluir etapa</button>'}` : ''}
+          ${idx < d.etapas.length - 1 ? '<button class="btn sm sec" id="alProx">Próxima →</button>' : ''}</div>
+      </div>
+    </div>`;
+  $$('[data-ir]').forEach(b => b.onclick = () => ir(+b.dataset.ir));
+  if ($('[data-prova]')) $('[data-prova]').onclick = () => go('formacao', { inscricao: inscricaoId, etapa: 'prova' });
+  if ($('#alAnt')) $('#alAnt').onclick = () => ir(idx - 1);
+  if ($('#alProx')) $('#alProx').onclick = () => ir(idx + 1);
+  const respostas = () => $$('[data-resp]').map(x => x.value);
+  $$('[data-resp]').forEach(x => x.addEventListener('input', () => { S.dirty = true; }));
+  const enviar = async (btn, concluida, msg) => {
+    const r = await ocupado(btn, tentar('responderEtapa', inscricaoId, e.id, respostas(), concluida), 'Salvando...');
+    if (!r) return;
+    S.dirty = false; toast(msg);
+    if (concluida && r.status === 'Aguardando certificado') toast('🎉 Trilha concluída! A liderança vai emitir o seu certificado.');
+    if (concluida && r.status === 'Avaliação final') toast('🎉 Etapas concluídas! Agora faça a avaliação final.');
+    if (concluida && idx < d.etapas.length - 1) ir(idx + 1);
+    else if (concluida && av && r.concluidas === r.total) go('formacao', { inscricao: inscricaoId, etapa: 'prova' });
+    else go('formacao', { inscricao: inscricaoId, etapa: e.id });
+  };
+  if ($('#alSalvar')) $('#alSalvar').onclick = () => enviar($('#alSalvar'), undefined, 'Respostas salvas.');
+  if ($('#alConcluir')) $('#alConcluir').onclick = () => enviar($('#alConcluir'), true, 'Etapa concluída!');
+  if ($('#alDesfazer')) $('#alDesfazer').onclick = () => enviar($('#alDesfazer'), false, 'Etapa desmarcada.');
+}
+
+function itemProva(d) {
+  if (!d.avaliacao) return '';
+  const ok = d.inscricao.apto === 'Sim', lib = d.avaliacao.liberada;
+  return `<button class="etapa-item prova-lado ${S.params.etapa === 'prova' ? 'on' : ''} ${ok ? 'feita' : ''}" data-prova ${lib ? '' : 'title="Conclua as etapas para liberar"'}><span class="etapa-num">${ok ? '✓' : '★'}</span><span>Avaliação final${lib ? '' : ' 🔒'}</span></button>`;
+}
+
+async function paginaProva(inscricaoId, d, tok) {
+  const av = d.avaliacao, ins = d.inscricao, t = d.trilha;
+  setTitulo(t.titulo, 'Avaliação final');
+  const minha = S.boot.usuario && String(S.boot.usuario.id) === ins.usuarioId;
+  const LET = 'ABCDEF';
+  const ult = av.ultima;
+  let corpo;
+  if (!av.liberada) {
+    corpo = `<div class="empty">🔒 A avaliação final é liberada quando você concluir todas as etapas (${ins.concluidas} de ${ins.total}).</div>`;
+  } else if (ins.apto === 'Sim') {
+    corpo = `<div class="resultado ok"><div class="nota-grande ok">${ins.nota}</div><div><h3 style="margin:0">Aprovada! ✓</h3><p class="muted" style="margin:4px 0 0">Você atingiu a nota mínima (${av.notaMinima}) ${ins.tentativas > 1 ? 'na ' + ins.tentativas + 'ª tentativa' : 'na primeira tentativa'} e concluiu a trilha.</p></div></div>
+      ${ins.certificado ? `<div class="btnrow" style="margin-top:14px"><button class="btn" data-act="nav" data-page="formacao" data-params='${esc(JSON.stringify({ cert: inscricaoId }))}'>🎓 Ver certificado</button></div>` : ''}`;
+  } else {
+    corpo = `${ult ? `<div class="resultado nao"><div class="nota-grande nao">${ult.nota}</div><div><h3 style="margin:0">Ainda não atingiu a nota mínima (${av.notaMinima})</h3><p class="muted" style="margin:4px 0 0">${ult.acertos} de ${ult.total} acertos. Releia as etapas e tente de novo quando estiver pronta — as questões marcadas com ✗ são as que precisam de revisão.</p></div></div>` : ''}
+      <p class="muted">${av.questoes.length} questões · nota mínima ${av.notaMinima}. Escolha uma alternativa em cada questão e envie no final.</p>
+      ${av.questoes.map((q, i) => `<div class="questao prova" data-q="${i}"><div class="btnrow" style="align-items:flex-start"><b class="etapa-num">${i + 1}</b><b style="flex:1;line-height:1.5">${esc(q.pergunta)}</b>${ult ? `<span class="chip ${ult.certas[i] ? 'st-ok' : 'st-nao'}">${ult.certas[i] ? '✓' : '✗'}</span>` : ''}</div>
+        ${q.opcoes.map((o, k) => `<label class="opcao"><input type="radio" name="p${i}" value="${k}" ${minha ? '' : 'disabled'}><span class="letra">${LET[k]}</span><span>${esc(o)}</span></label>`).join('')}</div>`).join('')}
+      ${minha ? `<div class="btnrow" style="margin-top:16px;justify-content:flex-end"><span class="muted small" id="pvFalta"></span><button class="btn" id="pvEnviar">Enviar avaliação</button></div>` : ''}`;
+  }
+  $('#content').innerHTML = `
+    <div class="panel trilha-topo" style="--cor:${esc(t.cor || '#C9A24B')};margin-bottom:16px">
+      <div class="btnrow"><button class="btn sm ghost" data-act="nav" data-page="formacao">← Minha formação</button></div>
+      <div class="eyebrow" style="margin-top:10px">${esc(t.publico || 'Trilha de formação')}</div>
+      <h2 class="serif" style="margin:4px 0 6px;font-size:28px">${esc(t.titulo)}</h2>
+      ${barraPct(ins.pct)}<p class="muted small" style="margin:0">${ins.concluidas} de ${ins.total} etapas concluídas · ${esc(ins.status)}</p></div>
+    <div class="aluno-grid">
+      <div class="panel etapas-lado">${d.etapas.map((x, i) => `<button class="etapa-item ${x.concluidaEm ? 'feita' : ''}" data-ir="${i}"><span class="etapa-num">${x.concluidaEm ? '✓' : i + 1}</span><span>${esc(x.titulo)}</span></button>`).join('')}${itemProva(d)}</div>
+      <div class="panel"><div class="eyebrow">Avaliação final</div><h2 class="serif" style="margin:4px 0 14px;font-size:28px">Mostre o que você aprendeu</h2>${corpo}</div>
+    </div>`;
+  $$('[data-ir]').forEach(b => b.onclick = () => go('formacao', { inscricao: inscricaoId, etapa: d.etapas[+b.dataset.ir].id }));
+  $$('.questao.prova input').forEach(i => i.addEventListener('change', () => { S.dirty = true; i.closest('.questao').querySelectorAll('.opcao').forEach(l => l.classList.toggle('marcada', l.querySelector('input').checked)); }));
+  if ($('#pvEnviar')) $('#pvEnviar').onclick = async () => {
+    const resp = av.questoes.map((q, i) => { const m = document.querySelector(`input[name="p${i}"]:checked`); return m ? +m.value : -1; });
+    const falta = resp.filter(v => v < 0).length;
+    if (falta) { toast(`Falta responder ${falta} questão(ões).`, 'error'); const p = resp.findIndex(v => v < 0); $$('.questao.prova')[p].scrollIntoView({ block: 'center' }); return; }
+    if (!(await confirmar('Enviar a avaliação? Depois de enviada, ela é corrigida na hora.', { sim: 'Enviar', perigo: false }))) return;
+    const r = await ocupado($('#pvEnviar'), tentar('enviarAvaliacao', inscricaoId, resp), 'Corrigindo...');
+    if (!r) return;
+    S.dirty = false;
+    toast(r.apto ? `🎉 Aprovada com nota ${r.nota}!` : `Nota ${r.nota}. A mínima é ${r.notaMinima} — revise e tente de novo.`, r.apto ? '' : 'error');
+    go('formacao', { inscricao: inscricaoId, etapa: 'prova' });
+  };
+}
+
+/* ---------------------------- certificado ---------------------------- */
+const MESES_PT = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const dataExtenso = iso => { const d = iso ? new Date(iso) : new Date(); return `${d.getDate()} de ${MESES_PT[d.getMonth()]} de ${d.getFullYear()}`; };
+
+let CERT_N = 0;
+function certificadoHtml(c) {
+  const simbolo = ($('#side .logo') || {}).innerHTML || '';
+  const u = '_' + (++CERT_N); // ids únicos: o mesmo certificado pode estar na tela e na impressão
+  return certificadoSvg(c, simbolo).replace(/\b(cFundo|cOuroH|cOuro|cBrilho|cArco|pdBrilho)\b/g, m => m + u);
+}
+function certificadoSvg(c, simbolo) {
+  return `<div class="cert">
+    <svg class="cert-fundo" viewBox="0 0 1122 793" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <radialGradient id="cFundo" cx="50%" cy="0%" r="110%"><stop offset="0" stop-color="#1a17a0"/><stop offset=".45" stop-color="#0a0866"/><stop offset="1" stop-color="#03022c"/></radialGradient>
+        <linearGradient id="cOuro" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F6E7B8"/><stop offset=".45" stop-color="#D9B865"/><stop offset=".75" stop-color="#A8832F"/><stop offset="1" stop-color="#F3E3B0"/></linearGradient>
+        <linearGradient id="cOuroH" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#A8832F" stop-opacity="0"/><stop offset=".3" stop-color="#E9D08A"/><stop offset=".7" stop-color="#D9B865"/><stop offset="1" stop-color="#A8832F" stop-opacity="0"/></linearGradient>
+        <radialGradient id="cBrilho"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+      </defs>
+      <rect width="1122" height="793" fill="url(#cFundo)"/>
+      <ellipse cx="561" cy="40" rx="420" ry="190" fill="url(#cBrilho)"/>
+      <path d="M-40 520 C 60 600 150 700 300 830 L -40 830Z" fill="#E9D08A" opacity=".07"/>
+      <path d="M-30 540 C 70 610 170 710 320 830" fill="none" stroke="url(#cOuro)" stroke-width="3.2" opacity=".9"/>
+      <path d="M-30 590 C 50 650 130 730 240 830" fill="none" stroke="url(#cOuro)" stroke-width="1.4" opacity=".7"/>
+      <path d="M1160 270 C 1060 200 960 90 820 -40 L 1160 -40Z" fill="#E9D08A" opacity=".07"/>
+      <path d="M1150 250 C 1050 180 950 80 800 -40" fill="none" stroke="url(#cOuro)" stroke-width="3.2" opacity=".9"/>
+      <path d="M1150 200 C 1070 140 990 60 880 -40" fill="none" stroke="url(#cOuro)" stroke-width="1.4" opacity=".7"/>
+      <rect x="26" y="26" width="1070" height="741" rx="10" fill="none" stroke="url(#cOuro)" stroke-width="2.6"/>
+      <rect x="38" y="38" width="1046" height="717" rx="6" fill="none" stroke="#D9B865" stroke-width=".8" opacity=".75"/>
+      ${[[38, 38, 1], [1084, 38, -1], [38, 755, 1], [1084, 755, -1]].map(([x, y, sx], k) => `<g transform="translate(${x} ${y}) scale(${sx} ${k > 1 ? -1 : 1})"><path d="M0 0 L34 0 M0 0 L0 34" stroke="url(#cOuro)" stroke-width="3"/><circle cx="10" cy="10" r="3.2" fill="#E9D08A"/></g>`).join('')}
+    </svg>
+    <div class="cert-topo"><div class="cert-logo">${simbolo}</div>
+      <div><div class="cert-marca"><span>Pequeno</span> <b>Dom</b></div><div class="cert-reed">REEDIFICAR</div></div></div>
+    <div class="cert-titulo">Certificado</div>
+    <div class="cert-sub"><span></span>DE CONCLUSÃO<span></span></div>
+    <p class="cert-l1">Certificamos que</p>
+    <div class="cert-nome">${esc(c.nome)}</div>
+    <p class="cert-texto">concluiu a trilha de formação <b>${esc(c.trilha)}</b>${c.cargaHoras ? `, com carga horária de <b>${c.cargaHoras} horas</b>` : ''}, no Ministério Pequeno Dom · Reedificar, em ${esc(dataExtenso(c.concluidaEm))}.</p>
+    ${c.nota != null ? `<p class="cert-nota">Aprovada na avaliação final com nota <b>${esc(c.nota)}</b></p>` : ''}
+    <p class="cert-frase">Edificando vidas, preparando pessoas e multiplicando propósitos.</p>
+    <div class="cert-base">
+      <div class="cert-assina"><div class="cert-linha"></div><b>${esc(c.responsavel)}</b><span>${esc(c.cargo)}</span></div>
+      <div class="cert-selo"><svg viewBox="0 0 120 120" aria-hidden="true"><defs><path id="cArco" d="M60 60 m-44 0 a44 44 0 1 1 88 0 a44 44 0 1 1 -88 0"/></defs>
+        <circle cx="60" cy="60" r="57" fill="url(#cOuro)"/><circle cx="60" cy="60" r="51" fill="none" stroke="#080653" stroke-width="1" opacity=".55"/><circle cx="60" cy="60" r="33" fill="none" stroke="#080653" stroke-width="1" opacity=".55"/>
+        <text font-size="8.6" font-weight="700" letter-spacing="2.4" fill="#080653"><textPath href="#cArco">PEQUENO DOM · REEDIFICAR · NEEMIAS 2:18 ·</textPath></text></svg>
+        <div class="cert-selo-ic">${simbolo}</div></div>
+      <div class="cert-cod"><span>Código de autenticidade</span><b>${esc(c.codigo)}</b><span>Emitido em ${esc(fmtData(c.emitidoEm))}</span></div>
+    </div>
+    <div class="cert-verso">“Levantemo-nos e edifiquemos.” <span>NEEMIAS 2:18</span></div>
+  </div>`;
+}
+
+function ajustarCertificado() {
+  $$('.cert-wrap').forEach(w => { const c = w.querySelector('.cert'); if (c) c.style.transform = `scale(${w.clientWidth / 1122})`; });
+}
+window.addEventListener('resize', ajustarCertificado);
+
+function imprimirCertificado(c) {
+  let box = document.getElementById('certPrint');
+  if (!box) { box = document.createElement('div'); box.id = 'certPrint'; document.body.appendChild(box); }
+  box.innerHTML = certificadoHtml(c);
+  const titulo = document.title;
+  document.title = 'Certificado - ' + c.nome + ' - ' + c.trilha;
+  document.body.classList.add('imprimir-cert');
+  const fim = () => { document.body.classList.remove('imprimir-cert'); document.title = titulo; box.innerHTML = ''; window.removeEventListener('afterprint', fim); };
+  window.addEventListener('afterprint', fim);
+  setTimeout(() => { window.print(); setTimeout(fim, 1500); }, 250);
+}
+
+async function paginaCertificado(inscricaoId, p, tok) {
+  const c = await api('meuCertificado', inscricaoId);
+  if (!vivo(tok)) return;
+  setTitulo('Certificado', 'Formação');
+  const voltar = p.voltar ? { trilha: p.voltar, aba: 'pessoas' } : { inscricao: inscricaoId };
+  $('#content').innerHTML = `<div class="btnrow" style="margin-bottom:14px"><button class="btn sm ghost" data-act="nav" data-page="formacao" data-params='${esc(JSON.stringify(voltar))}'>← Voltar</button><span style="flex:1"></span>
+      ${souAdmin() ? '<button class="btn sec" id="certPdf">⎙ Imprimir (uso interno)</button>' : ''}</div>
+    <div class="cert-wrap">${certificadoHtml(c)}</div>
+    <p class="muted small" style="margin-top:10px">Certificado interno e simbólico do Ministério Pequeno Dom: registra no aplicativo que a pessoa concluiu a trilha${c.nota != null ? ` e foi aprovada na avaliação final com nota ${c.nota}` : ''}.</p>`;
+  ajustarCertificado();
+  if ($('#certPdf')) $('#certPdf').onclick = () => imprimirCertificado(c);
+}
 </script>

@@ -125,15 +125,50 @@ function sheet_(name) {
   return sh;
 }
 
+/* ========================= ESPAÇO PESSOAL =========================
+ * Diário, testemunhos, escritos, mapas mentais, anotações e leitura da Bíblia e
+ * sugestões da IA pertencem a quem criou (coluna DonoId). Cada pessoa só enxerga
+ * o que é seu — nem a administradora vê o diário de um aluno, nem um aluno vê o dela.
+ * Registros antigos, sem dono, são da administradora.
+ * O filtro é aplicado na leitura da planilha: as linhas de outras pessoas chegam
+ * vazias (mesma posição), então nenhuma função consegue encontrá-las, editá-las,
+ * buscá-las, exportá-las ou mandá-las para a IA.
+ */
+const ABAS_PESSOAIS_ = { diario: 1, testemunhos: 1, projetos: 1, escritos: 1, mapas: 1, biblia: 1, leitura: 1, ia_sugestoes: 1 };
+const MODULOS_PESSOAIS_ = ['diario', 'testemunhos', 'projetos', 'escritos', 'mapas', 'marcacoes'];
+
+function ehDono_(u, dono) {
+  dono = String(dono || '');
+  return dono ? dono === String(u.id) : u.perfil === 'Administradora';
+}
+
+/** Para rotinas internas que precisam ver tudo (índice de significado). */
+function semFiltro_(fn) {
+  if (!CTX_) return fn();
+  const antes = CTX_.semFiltro;
+  CTX_.semFiltro = true;
+  try { return fn(); } finally { CTX_.semFiltro = antes; }
+}
+
 function readTable_(sh) {
   const values = sh.getDataRange().getValues();
   const headers = (values[0] || []).map(String);
   const c = {};
   headers.forEach(function (h, i) { c[h] = i; });
+  const u = usuarioAtual_();
+  if (u && !CTX_.semFiltro && c['DonoId'] !== undefined && ABAS_PESSOAIS_[sh.getName()]) {
+    for (let i = 1; i < values.length; i++) {
+      if (!ehDono_(u, values[i][c['DonoId']])) values[i] = headers.map(function () { return ''; });
+    }
+  }
   return { values: values, headers: headers, c: c };
 }
 
 function writeRecord_(sh, table, rowIndex, record) {
+  if (rowIndex <= 0 && table.c['DonoId'] !== undefined && !record['DonoId']) {
+    const u = usuarioAtual_();
+    if (u && u.id !== 'sistema') record = Object.assign({}, record, { 'DonoId': String(u.id) });
+  }
   const row = table.headers.map(function (h, i) {
     if (Object.prototype.hasOwnProperty.call(record, h)) return record[h];
     return rowIndex > 0 ? table.values[rowIndex][i] : '';
@@ -272,7 +307,7 @@ function salvarRegistro(modulo, dados) {
 
     const rec = {};
     Object.keys(dados).forEach(function (k) {
-      if (k.charAt(0) === '_' || COLUNAS_SISTEMA.indexOf(k) !== -1 || t.c[k] === undefined) return;
+      if (k.charAt(0) === '_' || k === 'DonoId' || COLUNAS_SISTEMA.indexOf(k) !== -1 || t.c[k] === undefined) return;
       let v = dados[k];
       if (v === null || v === undefined) v = '';
       if (typeof v === 'object') v = JSON.stringify(v);
@@ -481,6 +516,7 @@ function contarVersoes_(modulo, id) {
 
 function listarVersoes(modulo, id) {
   exigirSessao_();
+  registroBruto_(modulo, id); // confere se a pessoa pode ver este registro
   const t = readTable_(sheet_('versoes'));
   const out = [];
   for (let i = 1; i < t.values.length; i++) {
@@ -499,6 +535,7 @@ function obterVersao(versaoId) {
   const idx = findRow_(t, versaoId);
   if (idx < 1) throw new Error('Versão não encontrada.');
   const r = t.values[idx];
+  registroBruto_(String(r[t.c['Módulo']]), String(r[t.c['RegistroId']])); // só quem vê o registro vê suas versões
   let conteudo = String(r[t.c['Conteúdo']] || '{}');
   if (conteudo.indexOf('drive:') === 0) conteudo = DriveApp.getFileById(conteudo.slice(6)).getBlob().getDataAsString('UTF-8');
   return {

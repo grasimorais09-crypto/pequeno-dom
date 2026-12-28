@@ -719,6 +719,11 @@ function hash_(s) {
 function atualizarIndiceSemantico() {
   exigirSessao_();
   exigirIA_();
+  // o índice guarda todos os registros; o filtro do espaço pessoal é aplicado ao mostrar os resultados
+  return semFiltro_(atualizarIndiceSemantico_);
+}
+
+function atualizarIndiceSemantico_() {
   const inicio = Date.now();
   const sh = sheet_('indice_semantico');
   const t = readTable_(sh);
