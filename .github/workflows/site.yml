@@ -4,7 +4,7 @@ name: Publicar site
 on:
   push:
     branches: [main]
-    paths: ['apps-script/**', 'web/**', 'tools/build-web.js', 'tools/gerar-comentarios.py', '.github/workflows/site.yml']
+    paths: ['apps-script/**', 'web/**', 'site/**', 'tools/build-web.js', 'tools/gerar-comentarios.py', '.github/workflows/site.yml']
   workflow_dispatch:
 permissions:
   contents: read

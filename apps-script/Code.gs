@@ -51,6 +51,7 @@ const TABS = {
   etapas: ['ID','TrilhaId','Ordem','Título','Conteúdo','Referências','Perguntas','EstudoId','CriadoEm','AtualizadoEm','ExcluidoEm','CriadoPor','AtualizadoPor'],
   inscricoes: ['ID','TrilhaId','UsuarioId','Nome','Turma','Status','InscritoEm','ConcluidaEm','Mentoria','CertificadoCodigo','CertificadoEm','CriadoEm','AtualizadoEm','ExcluidoEm','Nota','Apto','Tentativas','AvaliadoEm','HistoricoProvas','VistoAdmin'],
   progresso: ['ID','InscricaoId','EtapaId','UsuarioId','Respostas','ConcluidaEm','AtualizadoEm'],
+  contatos: ['ID','Nome','Contato','Assunto','Mensagem','Status','CriadoEm'],
   usuarios: ['ID','Nome','Email','Perfil','Status','SenhaHash','Salt','CodigoHash','CodigoExpira','Tentativas','BloqueadoAte','UltimoAcesso','Tema','CriadoEm','AtualizadoEm'],
   configuracoes: ['Chave','Valor']
 };
@@ -71,11 +72,11 @@ function doGet() {
  * Recebe {fn, args} em texto JSON (POST "simples", sem pré-verificação de CORS) e responde {ok, res|erro}.
  * Só aceita as funções de acesso e o rpc, que valida a sessão de toda chamada.
  */
-const API_ABERTA_ = ['situacaoAcesso', 'configurarAdministradora', 'entrar', 'primeiroAcesso', 'sair', 'rpc'];
+const API_ABERTA_ = ['situacaoAcesso', 'configurarAdministradora', 'entrar', 'primeiroAcesso', 'sair', 'rpc', 'contatoSite'];
 
 /** Funções liberadas na API, referenciadas diretamente (não depende de globalThis). */
 function apiFuncoes_() {
-  return { situacaoAcesso: situacaoAcesso, configurarAdministradora: configurarAdministradora, entrar: entrar, primeiroAcesso: primeiroAcesso, sair: sair, rpc: rpc };
+  return { situacaoAcesso: situacaoAcesso, configurarAdministradora: configurarAdministradora, entrar: entrar, primeiroAcesso: primeiroAcesso, sair: sair, rpc: rpc, contatoSite: contatoSite };
 }
 
 /**
@@ -359,4 +360,42 @@ function deleteAgendaEvent(id) {
     writeRecord_(sh, t, rowIndex, { 'Status': 'Excluído', 'AtualizadoEm': new Date() });
     return { ok: true };
   });
+}
+
+/* ===================== FORMULÁRIO DO SITE PÚBLICO =====================
+ * Única função aberta sem login além das de acesso. Só grava uma mensagem na aba
+ * "contatos" e avisa a administradora por e-mail. Tem campo-armadilha contra robôs
+ * e limite de mensagens por hora.
+ */
+function contatoSite(d) {
+  d = d || {};
+  if (String(d.site || '')) return { ok: true }; // armadilha: robôs preenchem o campo escondido
+  const nome = String(d.nome || '').trim().slice(0, 120);
+  const contato = String(d.contato || '').trim().slice(0, 160);
+  const assunto = String(d.assunto || 'Contato pelo site').trim().slice(0, 120);
+  const msg = String(d.mensagem || '').trim().slice(0, 3000);
+  if (nome.length < 2) throw new Error('Informe seu nome.');
+  if (!/@/.test(contato) && (contato.replace(/\D/g, '').length < 10)) throw new Error('Informe um e-mail ou telefone com DDD para retorno.');
+  if (msg.length < 5) throw new Error('Escreva a sua mensagem.');
+  const cache = CacheService.getScriptCache();
+  const n = Number(cache.get('contatos_hora') || 0);
+  if (n >= 30) throw new Error('Recebemos muitas mensagens agora. Tente de novo mais tarde.');
+  cache.put('contatos_hora', String(n + 1), 3600);
+  const limpa = function (v) { return v.charAt(0) === '=' || v.charAt(0) === '+' || v.charAt(0) === '-' || v.charAt(0) === '@' ? "'" + v : v; };
+  withLock_(function () {
+    const sh = sheet_('contatos');
+    writeRecord_(sh, readTable_(sh), -1, { ID: Utilities.getUuid(), Nome: limpa(nome), Contato: limpa(contato), Assunto: limpa(assunto),
+      Mensagem: limpa(msg), Status: 'Nova', CriadoEm: new Date() });
+  });
+  try {
+    const t = readTable_(sheet_('usuarios'));
+    const emails = [];
+    for (let i = 1; i < t.values.length; i++) {
+      const r = rowObj_(t, t.values[i]);
+      if (r['Perfil'] === 'Administradora' && r['Status'] !== 'Bloqueado' && r['Email']) emails.push(String(r['Email']));
+    }
+    if (emails.length) MailApp.sendEmail({ to: emails.join(','), subject: 'Pequeno Dom · nova mensagem do site: ' + assunto,
+      body: 'Nome: ' + nome + '\nContato: ' + contato + '\nAssunto: ' + assunto + '\n\n' + msg + '\n\n(As mensagens ficam na aba "contatos" da planilha Pequeno Dom - Dados.)' });
+  } catch (e) { console.warn('aviso de contato: ' + e.message); }
+  return { ok: true };
 }

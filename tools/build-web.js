@@ -44,4 +44,7 @@ fs.writeFileSync(path.join(DIST, 'sw.js'), ler(path.join(WEB, 'sw.js')).replace(
 for (const f of ['config.js', 'manifest.webmanifest']) fs.copyFileSync(path.join(WEB, f), path.join(DIST, f));
 for (const f of fs.readdirSync(path.join(WEB, 'icons'))) fs.copyFileSync(path.join(WEB, 'icons', f), path.join(DIST, 'icons', f));
 fs.writeFileSync(path.join(DIST, '.nojekyll'), '');
+// site público do ministério (pasta site/) → dist/site/
+const SITE = path.join(RAIZ, 'site');
+if (fs.existsSync(SITE)) fs.cpSync(SITE, path.join(DIST, 'site'), { recursive: true });
 console.log('dist/ pronto — versão ' + marca);
