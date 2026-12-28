@@ -468,7 +468,10 @@ function trechoHtml(x) {
 /** Texto com marcas → HTML seguro para mostrar (leitura). */
 function ricoHtml(texto) { return String(texto || '').split('\n').map(l => trechosMarcados(l).map(trechoHtml).join('')).join('<br>'); }
 /** Texto com marcas → HTML do editor (uma <div> por linha). */
-function ricoEditorHtml(texto) { return String(texto || '').split('\n').map(l => `<div>${trechosMarcados(l).map(trechoHtml).join('') || '<br>'}</div>`).join(''); }
+function ricoEditorHtml(texto) {
+  const parte = x => trechoHtml(x).replace(/^<mark data-cor="(\w+)" style="background:([^"]+)">([\s\S]*)<\/mark>$/, '<span style="background-color:$2">$3</span>');
+  return String(texto || '').split('\n').map(l => `<div>${trechosMarcados(l).map(parte).join('') || '<br>'}</div>`).join('');
+}
 
 function corGrifoDe(css) {
   const m = String(css || '').match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
@@ -489,13 +492,17 @@ function ricoParaMarcas(raiz) {
   const BLOCOS = /^(DIV|P|H[1-6]|LI|UL|OL|BLOCKQUOTE|PRE|SECTION)$/;
   const fmt = no => {
     const f = { b: false, i: false, u: false, h: '' };
+    let hDefinido = false; // o grifo mais próximo do texto vale (um "tirar grifo" por dentro vence o grifo de fora)
     for (let e = no.parentNode; e && e !== raiz; e = e.parentNode) {
       if (e.nodeType !== 1) continue;
       const tg = e.tagName, st = e.style || {};
       if (tg === 'B' || tg === 'STRONG' || /^(bold|[6-9]00)$/.test(st.fontWeight)) f.b = true;
       if (tg === 'I' || tg === 'EM' || st.fontStyle === 'italic') f.i = true;
       if (tg === 'U' || /underline/.test(st.textDecoration || st.textDecorationLine || '')) f.u = true;
-      if (!f.h) f.h = (tg === 'MARK' && e.dataset.cor && CORES_GRIFO[e.dataset.cor]) ? e.dataset.cor : corGrifoDe(st.backgroundColor);
+      if (!hDefinido) {
+        if (tg === 'MARK' && e.dataset.cor && CORES_GRIFO[e.dataset.cor]) { f.h = e.dataset.cor; hDefinido = true; }
+        else if (st.backgroundColor) { f.h = corGrifoDe(st.backgroundColor); hDefinido = true; }
+      }
     }
     return f;
   };
@@ -563,14 +570,29 @@ function ativarRico(ta) {
     if (k === 'h') { e.preventDefault(); grifar('amarelo'); }
   });
   ta.addEventListener('invalid', () => { ed.focus(); toast('Preencha o texto antes de salvar.'); });
+  const grifado = n => { for (let e = n && (n.nodeType === 1 ? n : n.parentNode); e && e !== ed; e = e.parentNode) if (e.nodeType === 1 && (e.tagName === 'MARK' || corGrifoDe(e.style.backgroundColor))) return e; return null; };
   const grifar = cor => {
     ed.focus();
     const sel = window.getSelection();
-    if (!sel.rangeCount || sel.isCollapsed) return toast('Selecione o trecho que quer grifar.');
+    if (!sel.rangeCount || !ed.contains(sel.anchorNode)) return toast('Selecione o trecho que quer grifar.');
+    if (sel.isCollapsed) {
+      // cursor dentro de um grifo + "tirar grifo": tira o grifo daquele trecho inteiro
+      const g = !cor && grifado(sel.anchorNode);
+      if (!g) return toast(cor ? 'Selecione o trecho que quer grifar.' : 'Selecione o trecho grifado (ou toque dentro dele) para tirar o grifo.');
+      const r = document.createRange(); r.selectNodeContents(g); sel.removeAllRanges(); sel.addRange(r);
+    }
+    // marcas antigas (<mark>) viram estilo comum, para o navegador conseguir dividir e remover
+    ed.querySelectorAll('mark').forEach(m => { const sp = document.createElement('span'); sp.style.backgroundColor = CORES_GRIFO[m.dataset.cor] || '#fff176'; while (m.firstChild) sp.appendChild(m.firstChild); m.replaceWith(sp); });
     document.execCommand('styleWithCSS', false, true);
     document.execCommand('hiliteColor', false, cor ? CORES_GRIFO[cor] : 'transparent');
     document.execCommand('styleWithCSS', false, false);
+    if (!cor) {
+      // limpa o que ficou "transparente" e grifos de fora que agora só cobrem texto sem grifo
+      ed.querySelectorAll('[style*="background"]').forEach(e => { if (!corGrifoDe(e.style.backgroundColor)) { e.style.backgroundColor = ''; if (!e.getAttribute('style')) e.removeAttribute('style'); } });
+    }
     sincroniza();
+    ed.innerHTML = ricoEditorHtml(ta.value); // redesenha limpo a partir do texto salvo (sem camadas sobrepostas)
+    vazio();
   };
   // mousedown/pointerdown sem foco: a seleção do texto continua ativa ao tocar nos botões
   barra.addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); });

@@ -130,7 +130,21 @@ const calls = [];
   await shot('05b_editor_rico');
   await click('[data-act="salvarReg"]'); await wait(600);
   await pg.evaluate(()=>{ S.dirty=false; go('diario'); }); await wait(500); await pg.locator('.item', { hasText: 'Texto grifado' }).first().click(); await wait(700);
-  step('reaberto: negrito='+await pg.locator('.rico-ed b').count()+' grifo='+await pg.locator('.rico-ed mark[data-cor="verde"]').count()+' valor='+JSON.stringify(await pg.inputValue('[name="Conteúdo"]')));
+  step('reaberto: negrito='+await pg.locator('.rico-ed b').count()+' grifo='+await pg.locator('.rico-ed [style*="background"]').count()+' valor='+JSON.stringify(await pg.inputValue('[name="Conteúdo"]')));
+  // tirar grifo: seleção inteira, parte do grifo, cursor dentro do grifo, e troca de cor sem empilhar
+  const sel = async (txtAlvo, ini, fim) => pg.evaluate(([t,a,b])=>{ const ed=document.querySelector('.rico-ed'); const w=document.createTreeWalker(ed,NodeFilter.SHOW_TEXT); let n; while((n=w.nextNode())) if(n.nodeValue.includes(t)) break; const i=n.nodeValue.indexOf(t); const r=document.createRange(); r.setStart(n,i+a); if(b===null) r.collapse(true); else r.setEnd(n,i+b); const s=getSelection(); s.removeAllRanges(); s.addRange(r); },[txtAlvo,ini,fim]);
+  const val = () => pg.inputValue('[name="Conteúdo"]');
+  await sel('todo tempo',0,10); await click('.rico-barra [data-grifo=""]'); await wait(200);
+  const v1 = await val(); step('tirou o grifo: '+JSON.stringify(v1)); if (v1 !== 'Deus é **fiel** em todo tempo\nSegunda linha') throw new Error('tirar grifo: '+v1);
+  await sel('todo tempo',0,10); await click('.rico-barra [data-grifo="amarelo"]'); await wait(200);
+  await sel('todo tempo',0,4); await click('.rico-barra [data-grifo=""]'); await wait(200);
+  const v2 = await val(); step('tirou parte: '+JSON.stringify(v2)); if (v2 !== 'Deus é **fiel** em todo=={amarelo} tempo==\nSegunda linha') throw new Error('tirar parte: '+v2);
+  await sel('tempo',2,null); await click('.rico-barra [data-grifo=""]'); await wait(200);
+  const v3 = await val(); step('cursor dentro: '+JSON.stringify(v3)); if (v3 !== 'Deus é **fiel** em todo tempo\nSegunda linha') throw new Error('cursor dentro: '+v3);
+  await sel('Segunda',0,7); await click('.rico-barra [data-grifo="verde"]'); await wait(150); await sel('Segunda',0,7); await click('.rico-barra [data-grifo="rosa"]'); await wait(150);
+  const v4 = await val(); step('trocou a cor: '+JSON.stringify(v4)); if (v4 !== 'Deus é **fiel** em todo tempo\n=={rosa}Segunda== linha') throw new Error('trocar cor: '+v4);
+  step('camadas de grifo no editor: '+await pg.locator('.rico-ed [style*="background"] [style*="background"]').count());
+  await click('[data-act="salvarReg"]'); await wait(700);
   // segunda anotação + conexões IA
   await click('[data-act="voltarLista"]'); await click('[data-act="novoReg"]');
   await pg.evaluate(([s,t])=>{const e=document.querySelector(s); e.value=t; e.dispatchEvent(new Event('input',{bubbles:true}));},['[name="Conteúdo"]','Gratidão: Deus me deu coragem diante do medo no trabalho.']); await pg.selectOption('[name="Categoria"]','Gratidão');
