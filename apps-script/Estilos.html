@@ -345,4 +345,73 @@
     .barra-verso{bottom:10px;left:8px;right:8px;transform:none;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;max-width:none}
     .barra-verso>*{flex:none}
   }
+
+  /* ================= IDENTIDADE · Pequeno Dom · Reedificar ================= */
+  :root{
+    --gold-shine:linear-gradient(115deg,#B8913A 0%,#E9CF85 22%,#FFF3C4 40%,#D9B865 58%,#F3E0A0 76%,#B8913A 100%);
+    --navy-deep:radial-gradient(120% 70% at 75% 0%,#163aa6 0%,#0b2479 30%,#080653 68%,#04032e 100%);
+    --linha-ouro:linear-gradient(90deg,transparent,#D9B865 18%,#FFF1BF 50%,#D9B865 82%,transparent);
+    --borda-ouro:color-mix(in srgb,#D9B865 34%,var(--line));
+    --faixa-a:url("data:image/svg+xml,%3Csvg xmlns=%22http:%2F%2Fwww.w3.org%2F2000%2Fsvg%22 viewBox=%220 0 600 300%22 preserveAspectRatio=%22none%22%3E%3Cdefs%3E%3ClinearGradient id=%22o%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%220%22%3E%3Cstop offset=%220%22 stop-color=%22%23B8913A%22 stop-opacity=%220%22%2F%3E%3Cstop offset=%22.3%22 stop-color=%22%23D9B865%22%2F%3E%3Cstop offset=%22.6%22 stop-color=%22%23FFF1BF%22%2F%3E%3Cstop offset=%221%22 stop-color=%22%23B8913A%22 stop-opacity=%22.15%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpath d=%22M0 230 C160 120 360 60 600 40%22 fill=%22none%22 stroke=%22url(%23o)%22 stroke-width=%227%22 stroke-linecap=%22round%22%2F%3E%3Cpath d=%22M0 262 C180 150 380 92 600 76%22 fill=%22none%22 stroke=%22url(%23o)%22 stroke-width=%221.6%22 opacity=%22.7%22%2F%3E%3C%2Fsvg%3E");
+    --faixa-b:url("data:image/svg+xml,%3Csvg xmlns=%22http:%2F%2Fwww.w3.org%2F2000%2Fsvg%22 viewBox=%220 0 600 300%22 preserveAspectRatio=%22none%22%3E%3Cdefs%3E%3ClinearGradient id=%22o%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%220%22%3E%3Cstop offset=%220%22 stop-color=%22%23B8913A%22 stop-opacity=%220%22%2F%3E%3Cstop offset=%22.3%22 stop-color=%22%23D9B865%22%2F%3E%3Cstop offset=%22.6%22 stop-color=%22%23FFF1BF%22%2F%3E%3Cstop offset=%221%22 stop-color=%22%23B8913A%22 stop-opacity=%22.15%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpath d=%22M0 270 C200 250 420 170 600 20%22 fill=%22none%22 stroke=%22url(%23o)%22 stroke-width=%227%22 stroke-linecap=%22round%22%2F%3E%3Cpath d=%22M0 292 C220 270 440 196 600 52%22 fill=%22none%22 stroke=%22url(%23o)%22 stroke-width=%221.6%22 opacity=%22.7%22%2F%3E%3C%2Fsvg%3E");
+  }
+  html[data-theme="escuro"]{--borda-ouro:color-mix(in srgb,#D9B865 26%,var(--line))}
+  /* faixas douradas no fundo (decorativas, atrás do conteúdo) */
+  body::before,body::after{content:"";position:fixed;pointer-events:none;z-index:0;background-repeat:no-repeat;background-size:100% 100%}
+  body::before{top:-40px;right:-60px;width:min(46vw,620px);height:220px;background-image:var(--faixa-a);opacity:.28;transform:scaleY(-1)}
+  body::after{bottom:-30px;left:200px;width:min(52vw,700px);height:230px;background-image:var(--faixa-b);opacity:.22}
+  html[data-theme="escuro"] body::before{opacity:.38} html[data-theme="escuro"] body::after{opacity:.3}
+  main{position:relative;z-index:1}
+  /* barra lateral: azul profundo, brilho no alto e faixa dourada embaixo */
+  .side{background:var(--navy-deep);border-right:1px solid rgba(217,184,101,.32);position:sticky;isolation:isolate}
+  .side::after{content:"";position:absolute;left:-30px;right:-40px;bottom:0;height:170px;background-image:var(--faixa-b);background-size:100% 100%;opacity:.55;pointer-events:none;z-index:-1}
+  .side::before{content:"";position:absolute;left:0;right:0;top:0;height:1px;background:var(--linha-ouro);opacity:.9}
+  .logo{background:var(--gold-shine);box-shadow:inset 0 1px 0 rgba(255,250,225,.9),inset 0 -2px 4px rgba(120,85,10,.25),0 0 0 1px rgba(184,145,58,.55),0 6px 20px rgba(217,184,101,.42);position:relative;overflow:hidden}
+  .logo svg{width:30px;height:30px}
+  .marca-nome{font-family:var(--serif);font-weight:700;letter-spacing:-.2px;line-height:1.05}
+  .marca-pequeno{color:#F8F1DA}
+  .marca-dom{background:var(--gold-shine);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .brand strong.marca-nome{font-size:23px}
+  .brand .brand-sub{background:var(--gold-shine);-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:.38em}
+  .brand-frase{margin:14px 12px 0;padding-top:12px;border-top:1px solid rgba(217,184,101,.25);font-size:9.5px;line-height:1.6;letter-spacing:.16em;text-transform:uppercase;color:#cfc8a8;opacity:.8}
+  .sidefoot{margin-top:12px}
+  nav button.active{background:var(--gold-shine);box-shadow:inset 0 1px 0 rgba(255,250,225,.8),0 4px 16px rgba(217,184,101,.35)}
+  nav .grupo{background:linear-gradient(90deg,#E9CF85,#B8913A);-webkit-background-clip:text;background-clip:text;color:transparent}
+  /* títulos e rótulos com dourado */
+  .eyebrow{background:linear-gradient(90deg,#8a6a12,#C9A24B 60%,#8a6a12);-webkit-background-clip:text;background-clip:text;color:transparent}
+  html[data-theme="escuro"] .eyebrow{background:var(--gold-shine);-webkit-background-clip:text;background-clip:text}
+  .top{position:relative;padding-bottom:14px}
+  .top::after{content:"";position:absolute;left:0;bottom:0;width:min(360px,60%);height:1px;background:linear-gradient(90deg,#D9B865,#FFF1BF 40%,transparent)}
+  /* cartões com borda dourada fina e um fio de luz no alto */
+  .panel,.card,.stat{border-color:var(--borda-ouro);position:relative}
+  .panel::before,.stat::before{content:"";position:absolute;left:22px;right:22px;top:-1px;height:1px;background:var(--linha-ouro);opacity:.75;pointer-events:none}
+  /* botões */
+  .btn{border:1px solid rgba(217,184,101,.45);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 4px 14px rgba(8,6,83,.18)}
+  .btn:not(:disabled):hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 0 0 3px rgba(217,184,101,.18),0 6px 18px rgba(8,6,83,.22)}
+  html[data-theme="escuro"] .btn:not(.sec):not(.ghost):not(.danger):not(.ia){background:var(--gold-shine)}
+  .btn.ghost{border-color:var(--borda-ouro)}
+  /* tela de entrada: azul profundo, faixas douradas e a marca completa */
+  .acesso{background:var(--navy-deep);isolation:isolate}
+  .acesso::before,.acesso::after{content:"";position:fixed;pointer-events:none;z-index:-1;background-repeat:no-repeat;background-size:100% 100%}
+  .acesso::before{top:-10px;left:-40px;width:min(70vw,760px);height:260px;background-image:var(--faixa-a);transform:scaleY(-1) scaleX(-1);opacity:.85}
+  .acesso::after{bottom:-10px;right:-40px;width:min(70vw,760px);height:260px;background-image:var(--faixa-b);transform:scaleX(-1);opacity:.85}
+  .acesso-wrap{display:flex;flex-direction:column;align-items:center;gap:22px;width:min(460px,100%);margin:auto 0;padding:18px 0}
+  .marca-grande{text-align:center;color:#F8F1DA;width:100%}
+  .logo-grande{width:92px;height:92px;border-radius:24px;margin:0 auto 14px}
+  .logo-grande svg{width:70px;height:70px}
+  .logo-grande::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% -10%,rgba(255,255,255,.55),transparent 45%)}
+  .marca-grande .marca-nome{font-size:46px}
+  .marca-linha{display:flex;align-items:center;gap:14px;margin:8px 0 6px}
+  .marca-linha::before,.marca-linha::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,#D9B865 30%,#FFF1BF)}
+  .marca-linha::after{transform:scaleX(-1)}
+  .marca-linha span{background:var(--gold-shine);-webkit-background-clip:text;background-clip:text;color:transparent;font-family:var(--serif);font-weight:700;font-size:20px;letter-spacing:.42em;text-transform:uppercase;padding-left:.42em}
+  .marca-linha.fina span{font-family:var(--sans);font-size:11.5px;letter-spacing:.24em;padding-left:.24em}
+  .marca-verso{font-family:var(--serif);font-style:italic;font-size:22px;margin:6px 0 0;color:#F8F1DA}
+  .marca-frase{font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;line-height:1.8;color:#E9E2C8;opacity:.9;margin:10px 8px 0}
+  .acesso-card{border:1px solid rgba(217,184,101,.45);box-shadow:0 0 0 1px rgba(255,241,191,.12),0 30px 80px rgba(0,0,0,.4)}
+  @media (max-width:700px){
+    .marca-grande .marca-nome{font-size:36px} .logo-grande{width:76px;height:76px} .logo-grande svg{width:58px;height:58px}
+    .marca-linha span{font-size:16px} .marca-verso{font-size:19px}
+    body::before{width:80vw;height:150px;opacity:.2} body::after{left:0;width:90vw;height:150px;opacity:.16}
+  }
 </style>

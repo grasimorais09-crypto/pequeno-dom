@@ -1288,8 +1288,14 @@ async function telaAcesso(modo, aviso) {
     try { const s = await apiLivre('situacaoAcesso'); modo = s.configurado ? 'entrar' : 'instalar'; }
     catch (e) { el.innerHTML = `<div class="acesso-card"><p class="aviso">${esc(msgErro(e))}</p></div>`; return; }
   }
-  const marca = `<div class="acesso-marca"><div class="logo">${$('#side .logo').innerHTML}</div><div><strong>Pequeno Dom</strong><small class="brand-sub">Reedificar</small></div></div>
-    <p class="acesso-verso">“Levantemo-nos e edifiquemos.” <span>Neemias 2:18</span></p>`;
+  const marca = `<div class="marca-grande">
+      <div class="logo logo-grande">${$('#side .logo').innerHTML}</div>
+      <div class="marca-nome"><span class="marca-pequeno">Pequeno</span> <span class="marca-dom">Dom</span></div>
+      <div class="marca-linha"><span>Reedificar</span></div>
+      <p class="marca-verso">“Levantemo-nos e edifiquemos.”</p>
+      <div class="marca-linha fina"><span>Neemias 2:18</span></div>
+      <p class="marca-frase">Edificando vidas, preparando pessoas e multiplicando propósitos.</p>
+    </div>`;
   let corpo = '';
   if (modo === 'entrar') corpo = `<h1>Entrar</h1>
     <form id="fAcesso"><div class="field"><label for="aEmail">E-mail</label><input id="aEmail" type="email" autocomplete="username" required autofocus></div>
@@ -1311,7 +1317,7 @@ async function telaAcesso(modo, aviso) {
     <div class="field"><label for="aSenha">Senha (mín. 8, com letras e números)</label><input id="aSenha" type="password" autocomplete="new-password" required></div>
     <div class="field"><label for="aSenha2">Confirme a senha</label><input id="aSenha2" type="password" autocomplete="new-password" required></div>
     <button class="btn block" id="aOk">Criar conta e entrar</button></form>`;
-  el.innerHTML = `<div class="acesso-card">${marca}${aviso ? `<p class="aviso small">${esc(aviso)}</p>` : ''}${corpo}</div>`;
+  el.innerHTML = `<div class="acesso-wrap">${marca}<div class="acesso-card">${aviso ? `<p class="aviso small">${esc(aviso)}</p>` : ''}${corpo}</div></div>`;
   const f = $('#fAcesso');
   f.onsubmit = async ev => {
     ev.preventDefault();
