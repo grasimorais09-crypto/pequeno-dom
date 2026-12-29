@@ -14,7 +14,7 @@ assert.throws(()=>C.configurarAdministradora(codigo,'Hacker','h@h.com','senha123
 ok('instalação exige o código do editor e só funciona uma vez');
 
 // 1) TODA função pública sem sessão é recusada
-const livres=new Set(['contatoSite','doGet','doPost','include','setupApp','rpc','situacaoAcesso','configurarAdministradora','entrar','primeiroAcesso','sair','backupAutomatico','atualizarIndiceAutomatico']);
+const livres=new Set(['contatoSite','inscreverNovidades','doGet','doPost','include','setupApp','rpc','situacaoAcesso','configurarAdministradora','entrar','primeiroAcesso','sair','backupAutomatico','atualizarIndiceAutomatico']);
 const src=['Code.gs','Db.gs','Biblia.gs','IA.gs','Compartilhar.gs','Backup.gs','Comentarios.gs','Seguranca.gs','Formacao.gs'].map(f=>fs.readFileSync(D+f,'utf8')).join('\n');
 const publicas=[...src.matchAll(/^function ([A-Za-z][A-Za-z0-9]*)\(/gm)].map(m=>m[1]).filter(n=>!n.endsWith('_'));
 let testadas=0;
@@ -39,7 +39,11 @@ assert.equal(post('contatoSite',[{nome:'Maria',contato:'maria@x.com',mensagem:'Q
 assert.match(post('contatoSite',[{nome:'M',contato:'x',mensagem:''}]).erro,/nome/);
 assert.equal(post('contatoSite',[{site:'spam',nome:'Bot'}]).ok,true); assert.equal(W.dados.sheets.contatos.data.length,2,'robô não grava');
 assert.equal(W.dados.sheets.contatos.data[1][W.dados.sheets.contatos.data[0].indexOf('Nome')],'Maria');
-ok('API do site (doPost) só expõe login, rpc e o formulário de contato; o resto exige sessão');
+assert.equal(post('inscreverNovidades',[{nome:'Maria',contato:'maria@x.com',interesses:['Encontros']}]).ok,true);
+assert.equal(post('inscreverNovidades',[{nome:'Maria S.',contato:'MARIA@x.com ',interesses:['Encontros','Kits']}]).ok,true);
+assert.equal(W.dados.sheets.novidades.data.length,2,'mesmo contato não duplica');
+assert.match(post('inscreverNovidades',[{nome:'Jo',contato:'123'}]).erro,/WhatsApp/);
+ok('API do site (doPost) só expõe login, rpc, contato e novidades; o resto exige sessão');
 
 // 2) tokens
 assert.throws(()=>C.rpc('a'.repeat(64),'listarRegistros',['diario',{}]),/SESSAO_EXPIRADA/);

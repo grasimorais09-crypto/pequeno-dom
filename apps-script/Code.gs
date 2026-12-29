@@ -52,6 +52,7 @@ const TABS = {
   inscricoes: ['ID','TrilhaId','UsuarioId','Nome','Turma','Status','InscritoEm','ConcluidaEm','Mentoria','CertificadoCodigo','CertificadoEm','CriadoEm','AtualizadoEm','ExcluidoEm','Nota','Apto','Tentativas','AvaliadoEm','HistoricoProvas','VistoAdmin'],
   progresso: ['ID','InscricaoId','EtapaId','UsuarioId','Respostas','ConcluidaEm','AtualizadoEm'],
   contatos: ['ID','Nome','Contato','Assunto','Mensagem','Status','CriadoEm'],
+  novidades: ['ID','Nome','Contato','Interesses','Origem','CriadoEm','AtualizadoEm'],
   usuarios: ['ID','Nome','Email','Perfil','Status','SenhaHash','Salt','CodigoHash','CodigoExpira','Tentativas','BloqueadoAte','UltimoAcesso','Tema','CriadoEm','AtualizadoEm'],
   configuracoes: ['Chave','Valor']
 };
@@ -72,11 +73,11 @@ function doGet() {
  * Recebe {fn, args} em texto JSON (POST "simples", sem pré-verificação de CORS) e responde {ok, res|erro}.
  * Só aceita as funções de acesso e o rpc, que valida a sessão de toda chamada.
  */
-const API_ABERTA_ = ['situacaoAcesso', 'configurarAdministradora', 'entrar', 'primeiroAcesso', 'sair', 'rpc', 'contatoSite'];
+const API_ABERTA_ = ['situacaoAcesso', 'configurarAdministradora', 'entrar', 'primeiroAcesso', 'sair', 'rpc', 'contatoSite', 'inscreverNovidades'];
 
 /** Funções liberadas na API, referenciadas diretamente (não depende de globalThis). */
 function apiFuncoes_() {
-  return { situacaoAcesso: situacaoAcesso, configurarAdministradora: configurarAdministradora, entrar: entrar, primeiroAcesso: primeiroAcesso, sair: sair, rpc: rpc, contatoSite: contatoSite };
+  return { situacaoAcesso: situacaoAcesso, configurarAdministradora: configurarAdministradora, entrar: entrar, primeiroAcesso: primeiroAcesso, sair: sair, rpc: rpc, contatoSite: contatoSite, inscreverNovidades: inscreverNovidades };
 }
 
 /**
@@ -397,5 +398,34 @@ function contatoSite(d) {
     if (emails.length) MailApp.sendEmail({ to: emails.join(','), subject: 'Pequeno Dom · nova mensagem do site: ' + assunto,
       body: 'Nome: ' + nome + '\nContato: ' + contato + '\nAssunto: ' + assunto + '\n\n' + msg + '\n\n(As mensagens ficam na aba "contatos" da planilha Pequeno Dom - Dados.)' });
   } catch (e) { console.warn('aviso de contato: ' + e.message); }
+  return { ok: true };
+}
+
+/** Cadastro "Quero receber novidades" do site. Mesmo contato não duplica: só atualiza os interesses. */
+function inscreverNovidades(d) {
+  d = d || {};
+  if (String(d.site || '')) return { ok: true }; // armadilha contra robôs
+  const nome = String(d.nome || '').trim().slice(0, 120);
+  const contato = String(d.contato || '').trim().slice(0, 160);
+  const interesses = (Array.isArray(d.interesses) ? d.interesses : []).map(function (x) { return String(x).trim().slice(0, 60); }).filter(Boolean).slice(0, 10).join(', ');
+  if (nome.length < 2) throw new Error('Informe seu nome.');
+  if (!/@/.test(contato) && contato.replace(/\D/g, '').length < 10) throw new Error('Informe um e-mail ou WhatsApp com DDD.');
+  const cache = CacheService.getScriptCache();
+  const n = Number(cache.get('novidades_hora') || 0);
+  if (n >= 60) throw new Error('Muitos cadastros agora. Tente de novo mais tarde.');
+  cache.put('novidades_hora', String(n + 1), 3600);
+  const limpa = function (v) { return /^[=+\-@]/.test(v) ? "'" + v : v; };
+  const chave = contato.toLowerCase().replace(/[^\w@.]/g, '');
+  withLock_(function () {
+    const sh = sheet_('novidades');
+    const t = readTable_(sh);
+    let idx = -1;
+    for (let i = 1; i < t.values.length; i++) {
+      if (String(t.values[i][t.c['Contato']] || '').toLowerCase().replace(/[^\w@.]/g, '').replace(/^'/, '') === chave) { idx = i; break; }
+    }
+    const agora = new Date();
+    if (idx > 0) writeRecord_(sh, t, idx, { Nome: limpa(nome), Interesses: limpa(interesses), AtualizadoEm: agora });
+    else writeRecord_(sh, t, -1, { ID: Utilities.getUuid(), Nome: limpa(nome), Contato: limpa(contato), Interesses: limpa(interesses), Origem: 'site', CriadoEm: agora, AtualizadoEm: agora });
+  });
   return { ok: true };
 }

@@ -200,6 +200,50 @@
   .livro p{margin:0;color:var(--cinza);font-size:14.5px}
   .livro .chip{align-self:flex-start;font-size:12px;font-weight:700;color:var(--ouro-txt);border:1px solid rgba(201,162,75,.5);padding:3px 10px;border-radius:999px}
 
+
+  /* ---------- seções alimentadas por dados/site.json ---------- */
+  [data-oculto]{display:none!important}
+  .impacto{padding:56px 0}
+  .numeros{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:20px;text-align:center}
+  .numero b{display:block;font-family:var(--serif);font-size:54px;line-height:1;font-weight:700}
+  .numero span{color:var(--cinza);font-size:15px}
+  .encontros{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:22px;margin-top:36px}
+  .encontro{display:flex;gap:18px;background:#fff;border:1px solid rgba(201,162,75,.4);border-radius:var(--raio);padding:22px;box-shadow:var(--sombra)}
+  .encontro .dia{flex:none;width:76px;border-radius:14px;background:var(--grad-marinho);color:#FBF5E6;text-align:center;padding:10px 6px;border:1px solid rgba(217,184,101,.6);align-self:flex-start}
+  .encontro .dia b{display:block;font-family:var(--serif);font-size:34px;line-height:1}
+  .encontro .dia span{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#E9D08A;font-weight:700}
+  .encontro h3{font-size:23px;margin:0 0 6px}
+  .encontro p{margin:0 0 4px;color:var(--cinza);font-size:14.5px}
+  .encontro .btn{margin-top:12px;padding:9px 18px;font-size:14px}
+  .em-breve{margin-top:34px;display:grid;grid-template-columns:auto 1fr auto;gap:26px;align-items:center;padding:30px 32px;border-radius:22px;background:var(--grad-marinho);color:#E8E6F7;border:1px solid rgba(217,184,101,.5);box-shadow:0 18px 40px rgba(8,6,83,.2)}
+  .em-breve h3{color:#FBF5E6;font-size:28px;margin-bottom:6px}
+  .em-breve p{margin:0}
+  .videos{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:22px;margin-top:36px}
+  .video{border-radius:var(--raio);overflow:hidden;background:#fff;border:1px solid var(--linha);box-shadow:var(--sombra)}
+  .video button{all:unset;cursor:pointer;display:block;position:relative;aspect-ratio:16/9;width:100%;background:#080653 center/cover}
+  .video button::after{content:"▶";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:64px;height:64px;border-radius:50%;background:var(--grad-ouro);color:var(--marinho);display:grid;place-items:center;font-size:22px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+  .video iframe{display:block;width:100%;aspect-ratio:16/9;border:0}
+  .video h3{font-size:20px;padding:14px 18px 18px}
+  .apoie{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:48px;align-items:center}
+  .pix{background:#fff;border-radius:24px;padding:30px;text-align:center;border:1.5px solid rgba(201,162,75,.6);box-shadow:0 20px 44px rgba(8,6,83,.12)}
+  .pix img{width:220px;margin:0 auto 16px;border-radius:12px;border:1px solid var(--linha)}
+  .pix .chave{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin:10px 0 6px}
+  .pix code{font-family:var(--sans);font-size:16px;font-weight:700;color:var(--marinho);background:var(--azul-claro);padding:9px 14px;border-radius:10px;word-break:break-all}
+  .pix small{color:var(--cinza)}
+  .destinos{list-style:none;padding:0;margin:20px 0 0;display:grid;gap:10px}
+  .destinos li{display:flex;gap:12px;align-items:center;font-weight:600;color:var(--marinho)}
+  .destinos li::before{content:"✓";width:24px;height:24px;flex:none;border-radius:50%;background:var(--grad-ouro);display:grid;place-items:center;font-size:13px}
+  .novidades{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px;align-items:center}
+  .form-novidades{background:#fff;border-radius:22px;padding:28px;border:1px solid rgba(201,162,75,.5);box-shadow:var(--sombra)}
+  .interesses{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px}
+  .interesses label{display:flex;align-items:center;gap:7px;padding:8px 13px;border:1px solid #d8d6ea;border-radius:999px;font-size:14px;cursor:pointer;color:var(--marinho);font-weight:600}
+  .interesses input{accent-color:#B8913A}
+  .interesses label:has(input:checked){border-color:var(--ouro);background:rgba(201,162,75,.12)}
+  .redes{display:flex;gap:10px;flex-wrap:wrap}
+  .redes a{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.06);border:1px solid rgba(217,184,101,.45);color:#E9D08A;padding:0}
+  .redes a:hover{background:rgba(233,208,138,.15);color:#fff}
+  .redes svg{width:20px;height:20px}
+
   /* ---------- estrutura ---------- */
   .org{display:flex;flex-direction:column;align-items:center;gap:0;margin-top:44px}
   .org-no{padding:14px 26px;border-radius:14px;font-weight:700;text-align:center;min-width:250px}
@@ -260,7 +304,8 @@
     header.aberto{background:rgba(5,4,58,.98)}
     nav.menu a{padding:13px 4px;border-bottom:1px solid rgba(255,255,255,.07)}
     nav.menu .btn{margin:14px 0 0;justify-content:center}
-    .sobre,.neemias,.formacao,.contato,.lider,.kits,.g2,.g3{grid-template-columns:minmax(0,1fr)}
+    .sobre,.neemias,.formacao,.contato,.lider,.kits,.apoie,.novidades,.g2,.g3{grid-template-columns:minmax(0,1fr)}
+    .em-breve{grid-template-columns:minmax(0,1fr);text-align:center}.em-breve .ic{margin:0 auto}
     .kit.destaque{transform:none}
     .lider-card{position:relative;top:0}
     .rodape{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.rodape>div:first-child{grid-column:1/-1}
@@ -297,8 +342,8 @@
       <a href="#lideranca">Liderança</a>
       <a href="#frentes">Frentes</a>
       <a href="#formacao">Servir conosco</a>
+      <a href="#encontros">Encontros</a>
       <a href="#kits">Kits</a>
-      <a href="#biblioteca">Biblioteca</a>
       <a href="#contato">Contato</a>
       <a class="btn btn-ouro" href="#contato">Fale conosco</a>
     </nav>
@@ -447,6 +492,11 @@
   </div>
 </section>
 
+<!-- ============================ IMPACTO (aparece quando houver números) ============================ -->
+<section class="sec-azul impacto" id="impacto" data-oculto>
+  <div class="wrap"><div class="numeros" id="numeros"></div></div>
+</section>
+
 <!-- ============================ FORMAÇÃO ============================ -->
 <section class="sec-clara" id="formacao">
   <div class="wrap formacao">
@@ -476,6 +526,23 @@
       <li><div>Ocupar e celebrar<small>Neemias 11 e 12</small></div></li>
       <li><div>Manter o que foi edificado<small>Neemias 13</small></div></li>
     </ol>
+  </div>
+</section>
+
+<!-- ============================ ENCONTROS ============================ -->
+<section class="sec-azul" id="encontros">
+  <div class="wrap">
+    <div class="surge" style="max-width:760px">
+      <span class="eyebrow">Agenda</span>
+      <h2>Próximos <span class="ouro-txt">encontros</span></h2>
+      <p class="lead">Encontros para estudar Neemias, orar juntos e se levantar para edificar.</p>
+    </div>
+    <div class="encontros" id="listaEncontros" data-oculto></div>
+    <div class="em-breve surge" id="semEncontros">
+      <div class="ic" style="width:58px;height:58px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></div>
+      <div><h3>A agenda está sendo preparada</h3><p>Em breve, as datas dos encontros do Pequeno Dom vão aparecer aqui. Deixe seu contato e avisamos você primeiro.</p></div>
+      <a class="btn btn-ouro" href="#novidades">Quero ser avisado</a>
+    </div>
   </div>
 </section>
 
@@ -519,6 +586,19 @@
       <div class="beneficio"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg></div>Missões que alcançam vidas</div>
     </div>
     <p class="kits-nota">Para garantir o seu kit, toque em “Quero este kit” e envie sua mensagem. A equipe do ministério responde com os detalhes.</p>
+  </div>
+</section>
+
+<!-- ============================ MENSAGENS (aparece quando houver vídeos) ============================ -->
+<section class="sec-clara" id="mensagens" data-oculto>
+  <div class="wrap">
+    <div class="surge" style="max-width:760px">
+      <span class="eyebrow">Mensagens</span>
+      <h2>A Palavra que <span class="ouro-txt">reedifica</span></h2>
+      <p class="lead">Estudos e mensagens do Pequeno Dom para assistir e compartilhar.</p>
+    </div>
+    <div class="videos" id="listaVideos"></div>
+    <div style="margin-top:26px" id="maisVideos" data-oculto><a class="btn btn-marinho" target="_blank" rel="noopener">Ver todas no YouTube →</a></div>
   </div>
 </section>
 
@@ -581,6 +661,49 @@
   </div>
 </section>
 
+<!-- ============================ NOVIDADES ============================ -->
+<section class="sec-azul" id="novidades">
+  <div class="wrap novidades">
+    <div class="surge">
+      <span class="eyebrow">Fique por perto</span>
+      <h2>Receba as <span class="ouro-txt">novidades</span></h2>
+      <p class="lead">Avisos de encontros, novas mensagens e oportunidades de servir. Sem excesso: só o que importa para caminhar com o ministério.</p>
+    </div>
+    <form class="form-novidades surge" id="formNovidades" novalidate>
+      <div class="campo"><label for="nNome">Nome</label><input id="nNome" name="nome" autocomplete="name" maxlength="120" required></div>
+      <div class="campo"><label for="nContato">WhatsApp ou e-mail</label><input id="nContato" name="contato" maxlength="160" required placeholder="(19) 99999-9999 ou voce@email.com"></div>
+      <span style="font-size:13.5px;font-weight:600;color:var(--marinho)">Tenho interesse em</span>
+      <div class="interesses">
+        <label><input type="checkbox" name="interesses" value="Encontros" checked> Encontros</label>
+        <label><input type="checkbox" name="interesses" value="Mensagens"> Mensagens</label>
+        <label><input type="checkbox" name="interesses" value="Servir no ministério"> Servir no ministério</label>
+        <label><input type="checkbox" name="interesses" value="Kits"> Kits</label>
+      </div>
+      <input class="armadilha" type="text" name="site" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <button class="btn btn-ouro" type="submit" id="nEnviar" style="width:100%;justify-content:center">Quero receber</button>
+      <div class="aviso" id="nAviso" role="status"></div>
+    </form>
+  </div>
+</section>
+
+<!-- ============================ APOIE (aparece quando a chave Pix for informada) ============================ -->
+<section class="sec-clara" id="apoie" data-oculto>
+  <div class="wrap apoie">
+    <div class="surge">
+      <span class="eyebrow">Apoie este ministério</span>
+      <h2>Edifique <span class="ouro-txt">conosco</span></h2>
+      <p class="lead">Assim como em Neemias cada família reconstruiu o seu trecho do muro, cada contribuição ajuda a obra a avançar. Sua oferta é voluntária e vai para:</p>
+      <ul class="destinos" id="destinos"></ul>
+    </div>
+    <div class="pix surge">
+      <img id="pixQr" alt="QR Code Pix para doar ao Pequeno Dom" data-oculto>
+      <b style="color:var(--marinho);font-size:18px">Doe por Pix</b>
+      <div class="chave"><code id="pixChave"></code><button class="btn btn-marinho" type="button" id="pixCopiar" style="padding:9px 16px;font-size:14px">Copiar</button></div>
+      <small id="pixInfo"></small>
+    </div>
+  </div>
+</section>
+
 <!-- ============================ CONTATO ============================ -->
 <section class="sec-escura" id="contato">
   <svg class="faixas" viewBox="0 0 1440 900" preserveAspectRatio="none" aria-hidden="true" style="opacity:.6"><path d="M-60 140 C 180 40 380 20 640 -40" fill="none" stroke="url(#fx)" stroke-width="2.4"/><path d="M1500 760 C 1280 860 1080 880 860 960" fill="none" stroke="url(#fx)" stroke-width="2.4"/></svg>
@@ -593,6 +716,7 @@
         <div><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M7 8h10"/></svg></div><span>Pedidos de oração são tratados com cuidado e discrição.</span></div>
         <div><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg></div><span>Quer servir? Conte em qual frente você se vê.</span></div>
       </div>
+      <div class="redes" data-redes data-oculto style="margin-top:26px"></div>
     </div>
     <form class="form surge" id="formContato" novalidate>
       <div class="campo"><label for="cNome">Nome</label><input id="cNome" name="nome" autocomplete="name" required maxlength="120"></div>
@@ -614,9 +738,10 @@
       <div>
         <a class="marca" href="#inicio" style="padding:0"><img src="img/simbolo-192.png" alt="" width="44" height="39"><div><b><span>Pequeno</span> <span class="ouro-txt">Dom</span></b><small>REEDIFICAR</small></div></a>
         <p class="frase">Edificando vidas, preparando pessoas e multiplicando propósitos.</p>
+        <div class="redes" data-redes data-oculto style="margin-top:16px"></div>
       </div>
       <div><h4>Ministério</h4><a href="#quem-somos">Quem somos</a><a href="#neemias">Por que Neemias</a><a href="#lideranca">Quem está à frente</a><a href="#frentes">Frentes</a><a href="#estrutura">Estrutura</a></div>
-      <div><h4>Participe</h4><a href="#formacao">Servir conosco</a><a href="#kits">Kits</a><a href="#biblioteca">Biblioteca</a><a href="#contato">Contato</a></div>
+      <div><h4>Participe</h4><a href="#formacao">Servir conosco</a><a href="#encontros">Encontros</a><a href="#kits">Kits</a><a href="#biblioteca">Biblioteca</a><a href="#novidades">Receber novidades</a><a href="#apoie" data-se-apoie data-oculto>Apoie</a><a href="#contato">Contato</a></div>
     </div>
     <div class="copy"><span>© <span id="ano">2027</span> Ministério Pequeno Dom · Reedificar</span><i>“Levantemo-nos e edifiquemos.” · Neemias 2:18</i></div>
   </div>
@@ -642,6 +767,79 @@
 
   // "Quero este kit" já escolhe o assunto do formulário
   document.querySelectorAll('[data-kit]').forEach(a => a.addEventListener('click', () => { const sel = document.getElementById('cAssunto'); sel.value = a.dataset.kit; setTimeout(() => document.getElementById('cNome').focus({ preventScroll: true }), 700); }));
+
+  // ===================== conteúdo de dados/site.json =====================
+  const $ = s => document.querySelector(s);
+  const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const mostra = (el, sim) => { if (el) sim ? el.removeAttribute('data-oculto') : el.setAttribute('data-oculto', ''); };
+  const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const idYoutube = v => { const m = String(v || '').match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/); return m ? m[1] : (/^[\w-]{11}$/.test(v) ? v : ''); };
+  const ICONES = {
+    instagram: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>',
+    youtube: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="4"/><path d="M10 9l5 3-5 3z" fill="currentColor"/></svg>',
+    whatsapp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 21l1.6-4.6A8.5 8.5 0 1 1 8 19.6z"/><path d="M9 9.5c.3 2 2.3 4.2 4.6 4.8l1.2-1.1 1.6.8-.4 1.5c-3.6.2-7.3-3.4-7.3-6.9l1.4-.5.9 1.5z" fill="currentColor" stroke="none"/></svg>',
+    email: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>'
+  };
+  const linkRede = (k, v) => k === 'whatsapp' ? 'https://wa.me/' + String(v).replace(/\D/g, '') : k === 'email' ? 'mailto:' + v : v;
+
+  fetch('dados/site.json', { cache: 'no-cache' }).then(r => r.json()).then(d => {
+    // redes sociais
+    const redes = Object.entries(d.redes || {}).filter(([k, v]) => v && ICONES[k]);
+    document.querySelectorAll('[data-redes]').forEach(box => {
+      box.innerHTML = redes.map(([k, v]) => `<a href="${esc(linkRede(k, v))}" target="_blank" rel="noopener" aria-label="${k}" title="${k}">${ICONES[k]}</a>`).join('');
+      mostra(box, redes.length);
+    });
+    // encontros futuros
+    const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+    const prox = (d.encontros || []).filter(e => e.nome && e.data && new Date(e.data + 'T23:59') >= hoje).sort((a, b) => a.data.localeCompare(b.data));
+    if (prox.length) {
+      $('#listaEncontros').innerHTML = prox.map(e => { const dt = new Date(e.data + 'T12:00');
+        return `<article class="encontro"><div class="dia"><b>${dt.getDate()}</b><span>${MESES[dt.getMonth()]} ${dt.getFullYear()}</span></div><div>
+          <h3>${esc(e.nome)}</h3><p>${esc([e.hora, e.cidade].filter(Boolean).join(' · '))}</p>${e.local ? `<p>${esc(e.local)}</p>` : ''}${e.descricao ? `<p>${esc(e.descricao)}</p>` : ''}
+          <a class="btn btn-ouro" href="${e.inscricao ? esc(e.inscricao) : '#contato'}" ${e.inscricao ? 'target="_blank" rel="noopener"' : `data-assunto="Encontro: ${esc(e.nome)}"`}>Quero participar</a></div></article>`; }).join('');
+      mostra($('#listaEncontros'), true); mostra($('#semEncontros'), false);
+    }
+    // números de impacto
+    const nums = (d.impacto || []).filter(n => n.numero && n.rotulo);
+    if (nums.length) { $('#numeros').innerHTML = nums.map(n => `<div class="numero"><b class="ouro-txt">${esc(n.numero)}</b><span>${esc(n.rotulo)}</span></div>`).join(''); mostra($('#impacto'), true); }
+    // mensagens em vídeo (carrega o vídeo só ao tocar)
+    const vids = (d.mensagens || []).map(v => ({ ...v, id: idYoutube(v.youtube) })).filter(v => v.id);
+    if (vids.length) {
+      $('#listaVideos').innerHTML = vids.slice(0, 6).map(v => `<article class="video"><button type="button" data-yt="${v.id}" style="background-image:url(https://i.ytimg.com/vi/${v.id}/hqdefault.jpg)" aria-label="Assistir: ${esc(v.titulo)}"></button><h3>${esc(v.titulo || 'Mensagem')}</h3></article>`).join('');
+      $('#listaVideos').querySelectorAll('[data-yt]').forEach(b => b.addEventListener('click', () => { b.outerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${b.dataset.yt}?autoplay=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen title="Mensagem do Pequeno Dom"></iframe>`; }));
+      mostra($('#mensagens'), true);
+      if (d.redes && d.redes.youtube) { $('#maisVideos a').href = d.redes.youtube; mostra($('#maisVideos'), true); }
+    }
+    // doações por Pix
+    const p = d.doacoes || {};
+    if (p.chave_pix) {
+      $('#pixChave').textContent = p.chave_pix;
+      $('#pixInfo').textContent = [p.tipo_chave ? 'Chave ' + p.tipo_chave : '', p.titular ? 'Em nome de ' + p.titular : ''].filter(Boolean).join(' · ');
+      if (p.qrcode) { $('#pixQr').src = p.qrcode; mostra($('#pixQr'), true); }
+      $('#destinos').innerHTML = (p.destinos || []).map(x => `<li>${esc(x)}</li>`).join('');
+      $('#pixCopiar').addEventListener('click', () => { navigator.clipboard.writeText(p.chave_pix).then(() => { $('#pixCopiar').textContent = 'Copiado ✓'; setTimeout(() => $('#pixCopiar').textContent = 'Copiar', 2000); }); });
+      mostra($('#apoie'), true); document.querySelectorAll('[data-se-apoie]').forEach(a => mostra(a, true));
+    }
+    document.querySelectorAll('[data-assunto]').forEach(a => a.addEventListener('click', () => { const sel = $('#cAssunto'); let o = [...sel.options].find(x => x.value === a.dataset.assunto); if (!o) { o = new Option(a.dataset.assunto, a.dataset.assunto); sel.add(o, 0); } sel.value = a.dataset.assunto; }));
+  }).catch(() => { /* sem dados: o site mostra só as seções fixas */ });
+
+  // cadastro de novidades → planilha (aba "novidades")
+  const fN = document.getElementById('formNovidades');
+  fN.addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const fd = new FormData(fN), av = document.getElementById('nAviso'), bt = document.getElementById('nEnviar');
+    const d = { nome: fd.get('nome').trim(), contato: fd.get('contato').trim(), site: fd.get('site'), interesses: fd.getAll('interesses') };
+    const msg = (t, tipo) => { av.textContent = t; av.className = 'aviso ' + (tipo || ''); };
+    if (!d.nome || !d.contato) return msg('Preencha nome e WhatsApp ou e-mail.', 'erro');
+    if (!window.PD_API) return msg('O cadastro está indisponível no momento. Tente mais tarde.', 'erro');
+    bt.disabled = true; bt.textContent = 'Enviando...'; msg('');
+    try {
+      const r = await fetch(window.PD_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: 'inscreverNovidades', args: [d] }) });
+      const j = await r.json(); if (!j.ok) throw new Error(j.erro || 'Não foi possível cadastrar.');
+      fN.reset(); msg('Pronto! Você vai receber as novidades do Pequeno Dom.', 'ok');
+    } catch (e) { msg(String(e.message || e).replace(/^Error:\s*/, ''), 'erro'); }
+    finally { bt.disabled = false; bt.textContent = 'Quero receber'; }
+  });
 
   // formulário de contato → planilha do ministério (aba "contatos") + aviso por e-mail
   const form = document.getElementById('formContato'), aviso = document.getElementById('cAviso'), btn = document.getElementById('cEnviar');
