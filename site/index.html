@@ -201,6 +201,36 @@
   .livro .chip{align-self:flex-start;font-size:12px;font-weight:700;color:var(--ouro-txt);border:1px solid rgba(201,162,75,.5);padding:3px 10px;border-radius:999px}
 
 
+
+  /* ---------- reedificar ---------- */
+  .reed{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:56px;align-items:center;position:relative;z-index:2}
+  .verbete{font-family:var(--serif);color:#FBF5E6}
+  .verbete .palavra{font-size:clamp(46px,6vw,72px);font-weight:700;line-height:1;letter-spacing:.5px}
+  .verbete .silabas{font-family:var(--sans);font-size:14px;letter-spacing:3px;color:#E9D08A;margin:12px 0 16px;font-weight:700}
+  .verbete .def{font-size:24px;font-style:italic;line-height:1.4;color:#E8E6F7;border-left:2px solid #D9B865;padding-left:18px}
+  .pilares{display:grid;gap:14px}
+  .pilar{display:flex;gap:16px;align-items:flex-start;padding:18px 20px;border-radius:16px;background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.02));border:1px solid rgba(217,184,101,.35)}
+  .pilar b{display:block;font-family:var(--serif);font-size:22px;color:#FBF5E6;line-height:1.2}
+  .pilar span{color:#C9C6EA;font-size:15px}
+  /* ---------- nossa caminhada ---------- */
+  .linha-tempo{list-style:none;margin:48px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px;position:relative}
+  .linha-tempo::before{content:"";position:absolute;top:27px;left:12%;right:12%;height:2px;background:linear-gradient(90deg,#D9B865,rgba(217,184,101,.25))}
+  .fase{position:relative;text-align:center}
+  .fase .bola{width:56px;height:56px;margin:0 auto 18px;border-radius:50%;display:grid;place-items:center;font-family:var(--serif);font-size:24px;font-weight:700;background:#fff;color:var(--ouro-txt);border:2px solid rgba(201,162,75,.55);position:relative;z-index:1}
+  .fase.atual .bola{background:var(--grad-ouro);color:var(--marinho);border-color:transparent;box-shadow:0 0 0 7px rgba(201,162,75,.18),0 10px 24px rgba(201,162,75,.35)}
+  .fase .cartao{background:#fff;border:1px solid var(--linha);border-radius:var(--raio);padding:22px 20px;box-shadow:var(--sombra);height:calc(100% - 74px)}
+  .fase.atual .cartao{border-color:rgba(201,162,75,.7)}
+  .fase h3{font-size:24px;margin:0 0 6px}
+  .fase .ref{display:block;font-size:11px;margin-bottom:10px;color:var(--ouro-txt)}
+  .fase p{margin:0;color:var(--cinza);font-size:15px}
+  .fase .aqui{display:inline-block;margin-top:12px;font-size:11.5px;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:5px 12px;border-radius:999px;background:var(--grad-marinho);color:#E9D08A}
+  /* ---------- tipos de encontro ---------- */
+  .tipos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:34px}
+  .tipo{background:#fff;border:1px solid rgba(201,162,75,.35);border-radius:var(--raio);padding:24px;box-shadow:var(--sombra)}
+  .tipo h3{font-size:22px;margin:14px 0 6px}
+  .tipo p{margin:0;color:var(--cinza);font-size:15px}
+  .tipo small{display:block;margin-top:12px;font-size:12.5px;font-weight:700;color:var(--ouro-txt);letter-spacing:.5px}
+
   /* ---------- seções alimentadas por dados/site.json ---------- */
   [data-oculto]{display:none!important}
   .impacto{padding:56px 0}
@@ -304,7 +334,9 @@
     header.aberto{background:rgba(5,4,58,.98)}
     nav.menu a{padding:13px 4px;border-bottom:1px solid rgba(255,255,255,.07)}
     nav.menu .btn{margin:14px 0 0;justify-content:center}
-    .sobre,.neemias,.formacao,.contato,.lider,.kits,.apoie,.novidades,.g2,.g3{grid-template-columns:minmax(0,1fr)}
+    .sobre,.neemias,.formacao,.contato,.lider,.kits,.apoie,.novidades,.reed,.tipos,.g2,.g3{grid-template-columns:minmax(0,1fr)}
+    .linha-tempo{grid-template-columns:minmax(0,1fr);gap:16px}.linha-tempo::before{top:28px;bottom:28px;left:27px;right:auto;width:2px;height:auto;background:linear-gradient(#D9B865,rgba(217,184,101,.25))}
+    .fase{display:flex;gap:16px;text-align:left}.fase .bola{flex:none;margin:0}.fase .cartao{height:auto;flex:1}
     .em-breve{grid-template-columns:minmax(0,1fr);text-align:center}.em-breve .ic{margin:0 auto}
     .kit.destaque{transform:none}
     .lider-card{position:relative;top:0}
@@ -411,7 +443,25 @@
   </div>
 </section>
 
-<hr class="divisor">
+<!-- ============================ REEDIFICAR ============================ -->
+<section class="sec-escura" id="reedificar">
+  <svg class="faixas" viewBox="0 0 1440 900" preserveAspectRatio="none" aria-hidden="true" style="opacity:.6"><path d="M-60 160 C 180 60 400 30 660 -40" fill="none" stroke="url(#fx)" stroke-width="2.4"/><path d="M1500 760 C 1280 860 1080 880 860 960" fill="none" stroke="url(#fx)" stroke-width="2.4"/></svg>
+  <div class="wrap reed">
+    <div class="verbete surge">
+      <span class="eyebrow">O nome que carregamos</span>
+      <div class="palavra ouro-txt" style="margin-top:14px">Reedificar</div>
+      <div class="silabas">RE · E · DI · FI · CAR &nbsp;·&nbsp; verbo</div>
+      <p class="def">Edificar de novo. Reconstruir o que foi derrubado, sobre um fundamento firme.</p>
+      <p style="font-family:var(--sans);font-size:16px;color:#C9C6EA;margin-top:22px">Quando Neemias viu os muros de Jerusalém em ruínas, não ficou só no lamento: chamou o povo para reconstruir, e todos responderam “Levantemo-nos e edifiquemos” (Neemias 2:17-18). É isso que o Pequeno Dom deseja ser: um lugar onde o que está quebrado volta a ser levantado, pela Palavra e para a glória de Deus.</p>
+    </div>
+    <div class="pilares surge">
+      <div class="pilar"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.3l7.8-7.8 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg></div><div><b>Reedificar vidas</b><span>Cura, restauração e propósito para quem foi ferido pelo caminho.</span></div></div>
+      <div class="pilar"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></div><div><b>Reedificar famílias</b><span>Lares firmados na Palavra, onde cada um cuida do seu trecho do muro.</span></div></div>
+      <div class="pilar"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></div><div><b>Reedificar comunidades</b><span>Presença e esperança nos territórios, com ordem, serviço e cuidado.</span></div></div>
+      <div class="pilar"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5zM4 19.5A2 2 0 0 0 6 22h13"/></svg></div><div><b>Sobre o fundamento da Palavra</b><span>Nada se sustenta sem base: tudo começa e termina nas Escrituras.</span></div></div>
+    </div>
+  </div>
+</section>
 
 <!-- ============================ NEEMIAS ============================ -->
 <section class="sec-azul" id="neemias">
@@ -492,9 +542,22 @@
   </div>
 </section>
 
-<!-- ============================ IMPACTO (aparece quando houver números) ============================ -->
-<section class="sec-azul impacto" id="impacto" data-oculto>
-  <div class="wrap"><div class="numeros" id="numeros"></div></div>
+<!-- ============================ NOSSA CAMINHADA ============================ -->
+<section class="sec-azul" id="caminhada">
+  <div class="wrap">
+    <div class="surge" style="text-align:center;max-width:780px;margin:0 auto">
+      <span class="eyebrow">Nossa caminhada</span>
+      <h2>Um muro se levanta <span class="ouro-txt">trecho por trecho</span></h2>
+      <p class="lead" style="margin:0 auto">Neemias não reconstruiu tudo de uma vez. O Pequeno Dom também não: esta é a direção que pretendemos seguir, uma fase de cada vez, no tempo de Deus.</p>
+    </div>
+    <div class="numeros" id="numeros" data-oculto style="margin-top:40px"></div>
+    <ol class="linha-tempo" id="linhaTempo">
+      <li class="fase surge" data-fase="1"><div class="bola">1</div><div class="cartao"><h3>O início</h3><span class="ref">NEEMIAS 1</span><p>Oração, Palavra e pequenos encontros. Antes de levantar muros, buscar a Deus.</p></div></li>
+      <li class="fase surge" data-fase="2"><div class="bola">2</div><div class="cartao"><h3>Formação</h3><span class="ref">NEEMIAS 3</span><p>Preparar pessoas e equipes, cada uma no seu lugar, para servir na missão.</p></div></li>
+      <li class="fase surge" data-fase="3"><div class="bola">3</div><div class="cartao"><h3>Expansão</h3><span class="ref">NEEMIAS 4 – 6</span><p>Projetos, missões e conferências, levando o ministério a novos territórios.</p></div></li>
+      <li class="fase surge" data-fase="4"><div class="bola">4</div><div class="cartao"><h3>Multiplicação</h3><span class="ref">NEEMIAS 7 – 13</span><p>Novas lideranças e novas frentes de atuação, para que a obra continue dando frutos.</p></div></li>
+    </ol>
+  </div>
 </section>
 
 <!-- ============================ FORMAÇÃO ============================ -->
@@ -536,6 +599,11 @@
       <span class="eyebrow">Agenda</span>
       <h2>Próximos <span class="ouro-txt">encontros</span></h2>
       <p class="lead">Encontros para estudar Neemias, orar juntos e se levantar para edificar.</p>
+    </div>
+    <div class="tipos">
+      <div class="tipo surge"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h7a3 3 0 0 1 3 3v14a2 2 0 0 0-2-2H2zM22 4h-7a3 3 0 0 0-3 3v14a2 2 0 0 1 2-2h8z"/></svg></div><h3>Noites de estudo</h3><p>Estudo em Neemias com aplicação para hoje: liderança, equipe, integridade e propósito.</p><small>Pequenos grupos · Palavra · comunhão</small></div>
+      <div class="tipo surge"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M7 8h10"/></svg></div><h3>Encontros de oração</h3><p>Como Neemias, começamos de joelhos: noites de oração pelas famílias, pela cidade e pela missão.</p><small>Intercessão · adoração · cuidado</small></div>
+      <div class="tipo surge"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3 6 6 1-4.5 4.4 1 6.6L12 17l-5.5 3 1-6.6L3 9l6-1z"/></svg></div><h3>Conferências Reedificar</h3><p>Encontros maiores para reunir quem caminha conosco, celebrar e enviar para novos trechos da obra.</p><small>Em planejamento</small></div>
     </div>
     <div class="encontros" id="listaEncontros" data-oculto></div>
     <div class="em-breve surge" id="semEncontros">
@@ -740,7 +808,7 @@
         <p class="frase">Edificando vidas, preparando pessoas e multiplicando propósitos.</p>
         <div class="redes" data-redes data-oculto style="margin-top:16px"></div>
       </div>
-      <div><h4>Ministério</h4><a href="#quem-somos">Quem somos</a><a href="#neemias">Por que Neemias</a><a href="#lideranca">Quem está à frente</a><a href="#frentes">Frentes</a><a href="#estrutura">Estrutura</a></div>
+      <div><h4>Ministério</h4><a href="#quem-somos">Quem somos</a><a href="#reedificar">O que é Reedificar</a><a href="#neemias">Por que Neemias</a><a href="#lideranca">Quem está à frente</a><a href="#caminhada">Nossa caminhada</a><a href="#frentes">Frentes</a><a href="#estrutura">Estrutura</a></div>
       <div><h4>Participe</h4><a href="#formacao">Servir conosco</a><a href="#encontros">Encontros</a><a href="#kits">Kits</a><a href="#biblioteca">Biblioteca</a><a href="#novidades">Receber novidades</a><a href="#apoie" data-se-apoie data-oculto>Apoie</a><a href="#contato">Contato</a></div>
     </div>
     <div class="copy"><span>© <span id="ano">2027</span> Ministério Pequeno Dom · Reedificar</span><i>“Levantemo-nos e edifiquemos.” · Neemias 2:18</i></div>
@@ -801,7 +869,11 @@
     }
     // números de impacto
     const nums = (d.impacto || []).filter(n => n.numero && n.rotulo);
-    if (nums.length) { $('#numeros').innerHTML = nums.map(n => `<div class="numero"><b class="ouro-txt">${esc(n.numero)}</b><span>${esc(n.rotulo)}</span></div>`).join(''); mostra($('#impacto'), true); }
+    if (nums.length) { $('#numeros').innerHTML = nums.map(n => `<div class="numero"><b class="ouro-txt">${esc(n.numero)}</b><span>${esc(n.rotulo)}</span></div>`).join(''); mostra($('#numeros'), true); }
+    // fase atual da caminhada
+    const fase = Number(d.fase_atual) || 1;
+    document.querySelectorAll('#linhaTempo .fase').forEach(f => { const n = Number(f.dataset.fase); f.classList.toggle('atual', n === fase);
+      if (n === fase) f.querySelector('.cartao').insertAdjacentHTML('beforeend', '<span class="aqui">Estamos aqui</span>'); });
     // mensagens em vídeo (carrega o vídeo só ao tocar)
     const vids = (d.mensagens || []).map(v => ({ ...v, id: idYoutube(v.youtube) })).filter(v => v.id);
     if (vids.length) {

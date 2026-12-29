@@ -1,5 +1,7 @@
 {
   "_como_usar": "Preencha cada parte quando tiver os dados. Lista vazia ou campo vazio = a seção fica escondida (encontros mostram 'em breve'). Datas no formato AAAA-MM-DD.",
+  "fase_atual": 1,
+  "_fase_atual": "1 = O início, 2 = Formação, 3 = Expansão, 4 = Multiplicação",
   "redes": {
     "instagram": "",
     "youtube": "",
@@ -7,11 +9,25 @@
     "email": ""
   },
   "encontros": [],
-  "_exemplo_encontro": { "nome": "Encontro Reedificar", "data": "2027-03-20", "hora": "19h30", "cidade": "Americana - SP", "local": "Nome do local", "descricao": "Uma noite de estudo em Neemias 1 e 2.", "inscricao": "" },
+  "_exemplo_encontro": {
+    "nome": "Encontro Reedificar",
+    "data": "2027-03-20",
+    "hora": "19h30",
+    "cidade": "Americana - SP",
+    "local": "Nome do local",
+    "descricao": "Uma noite de estudo em Neemias 1 e 2.",
+    "inscricao": ""
+  },
   "impacto": [],
-  "_exemplo_impacto": { "numero": "12", "rotulo": "encontros realizados" },
+  "_exemplo_impacto": {
+    "numero": "12",
+    "rotulo": "encontros realizados"
+  },
   "mensagens": [],
-  "_exemplo_mensagem": { "titulo": "Neemias 1: o peso pelo que está quebrado", "youtube": "ID-do-video-ou-link" },
+  "_exemplo_mensagem": {
+    "titulo": "Neemias 1: o peso pelo que está quebrado",
+    "youtube": "ID-do-video-ou-link"
+  },
   "doacoes": {
     "chave_pix": "",
     "tipo_chave": "",
@@ -19,5 +35,9 @@
     "qrcode": "",
     "destinos": []
   },
-  "_exemplo_destinos": ["Projetos nos territórios", "Materiais de estudo", "Encontros e acolhimento"]
+  "_exemplo_destinos": [
+    "Projetos nos territórios",
+    "Materiais de estudo",
+    "Encontros e acolhimento"
+  ]
 }
