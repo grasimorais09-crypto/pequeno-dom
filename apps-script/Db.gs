@@ -1,5 +1,5 @@
 /**
- * PEQUENO DOM — Banco de dados (Google Sheets)
+ * REEDIFICAR — Banco de dados (Google Sheets)
  * Esquema, CRUD genérico, versões, vínculos, busca por palavras e lixeira.
  */
 
@@ -682,7 +682,7 @@ function pastaApp_() {
   const props = PropertiesService.getScriptProperties();
   const id = props.getProperty('PASTA_ID');
   if (id) { try { return DriveApp.getFolderById(id); } catch (e) { /* recria abaixo */ } }
-  const f = DriveApp.createFolder('Pequeno Dom');
+  const f = DriveApp.createFolder('Reedificar');
   props.setProperty('PASTA_ID', f.getId());
   return f;
 }

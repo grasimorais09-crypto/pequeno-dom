@@ -1,5 +1,5 @@
 /**
- * PEQUENO DOM — Backup, teste de backup e restauração
+ * REEDIFICAR — Backup, teste de backup e restauração
  *
  * Backup = cópia completa da planilha de dados na pasta "Pequeno Dom/Backups" do seu Drive.
  * Restaurar = antes de qualquer coisa, faz um backup do estado atual; depois copia as abas
@@ -12,7 +12,7 @@ function fazerBackup(motivo) {
   exigirSessao_();
   const ss = db_();
   const tz = Session.getScriptTimeZone();
-  const nome = 'Backup Pequeno Dom - ' + Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH.mm.ss') + (motivo ? ' (' + String(motivo).slice(0, 40) + ')' : '');
+  const nome = 'Backup Reedificar - ' + Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH.mm.ss') + (motivo ? ' (' + String(motivo).slice(0, 40) + ')' : '');
   const pasta = subpasta_('Backups');
   setSetting_('UltimoBackup', new Date().toISOString()); // antes da cópia, para a cópia ficar idêntica
   const copia = DriveApp.getFileById(ss.getId()).makeCopy(nome, pasta);
@@ -20,7 +20,7 @@ function fazerBackup(motivo) {
   // Mantém os mais recentes; os antigos vão para a lixeira do Drive (recuperáveis por 30 dias).
   const arquivos = [];
   const it = pasta.getFiles();
-  while (it.hasNext()) { const f = it.next(); if (f.getName().indexOf('Backup Pequeno Dom - ') === 0) arquivos.push(f); }
+  while (it.hasNext()) { const f = it.next(); if (ehBackup_(f.getName())) arquivos.push(f); }
   arquivos.sort(function (a, b) { return b.getDateCreated() - a.getDateCreated(); });
   arquivos.slice(BACKUPS_MANTIDOS).forEach(function (f) { f.setTrashed(true); });
 
@@ -34,7 +34,7 @@ function listarBackups() {
   const it = pasta.getFiles();
   while (it.hasNext()) {
     const f = it.next();
-    if (f.getName().indexOf('Backup Pequeno Dom - ') !== 0) continue;
+    if (!ehBackup_(f.getName())) continue;
     out.push({ id: f.getId(), nome: f.getName(), criadoEm: f.getDateCreated().toISOString(), url: f.getUrl() });
   }
   return out.sort(function (a, b) { return b.criadoEm.localeCompare(a.criadoEm); });
@@ -86,7 +86,7 @@ function verificarBackup_(fileId) {
   const pais = f.getParents();
   let dentro = false;
   while (pais.hasNext()) if (pais.next().getId() === pasta.getId()) dentro = true;
-  if (!dentro || f.getName().indexOf('Backup Pequeno Dom - ') !== 0) throw new Error('Só é possível restaurar arquivos da pasta Pequeno Dom/Backups.');
+  if (!dentro || !ehBackup_(f.getName())) throw new Error('Só é possível restaurar arquivos da pasta Backups do ministério.');
   return f;
 }
 
@@ -136,3 +136,7 @@ function backupAutomatico(e) {
   CTX_ = CTX_ || { usuario: { id: 'sistema', nome: 'Backup automático', perfil: 'Administradora', status: 'Ativo' } };
   try { fazerBackup('automático'); } finally { CTX_ = null; }
 }
+
+
+// Backups feitos antes da mudança de nome continuam valendo.
+function ehBackup_(nome) { return /^Backup (Reedificar|Pequeno Dom) - /.test(String(nome)); }

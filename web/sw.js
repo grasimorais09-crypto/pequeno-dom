@@ -1,4 +1,4 @@
-// Pequeno Dom — service worker
+// Reedificar — service worker
 // Guarda só a "casca" do app (página, ícones, manifest) para abrir rápido e funcionar como app instalado.
 // Os dados NUNCA ficam em cache: toda leitura e gravação vai direto ao servidor (Apps Script).
 const CACHE = 'pequeno-dom-v__VERSAO__';

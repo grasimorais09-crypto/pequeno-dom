@@ -1,5 +1,5 @@
 /**
- * PEQUENO DOM — Palavra dos mestres
+ * REEDIFICAR — Palavra dos mestres
  *
  * Comentários clássicos (domínio público) sobre o trecho bíblico:
  *   - John Wesley, Explanatory Notes upon the Whole Bible (1754-1765): toda a Bíblia

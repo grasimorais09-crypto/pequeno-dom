@@ -1,7 +1,7 @@
 {
-  "name": "Pequeno Dom",
-  "short_name": "Pequeno Dom",
-  "description": "Pequeno Dom · Reedificar — “Levantemo-nos e edifiquemos.” (Neemias 2:18). Bíblia, estudos, diário, escritos e testemunhos.",
+  "name": "Reedificar",
+  "short_name": "Reedificar",
+  "description": "Ministério Reedificar — “Levantemo-nos e edifiquemos.” (Neemias 2:18). Bíblia, estudos, diário, escritos e testemunhos.",
   "lang": "pt-BR",
   "start_url": "./",
   "scope": "./",

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Pequeno Dom · Reedificar — Ministério</title>
-<meta name="description" content="Ministério Pequeno Dom · Reedificar. Edificando vidas, preparando pessoas e multiplicando propósitos. “Levantemo-nos e edifiquemos.” (Neemias 2:18)">
+<title>Ministério Reedificar · Neemias 2:18</title>
+<meta name="description" content="Ministério Reedificar. Edificando vidas, preparando pessoas e multiplicando propósitos. “Levantemo-nos e edifiquemos.” (Neemias 2:18)">
 <meta name="theme-color" content="#080653">
 <!-- em preparação: tirar esta linha no lançamento -->
 <meta name="robots" content="noindex, nofollow">
@@ -12,9 +12,9 @@
 <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Pequeno Dom · Reedificar">
+<meta property="og:title" content="Ministério Reedificar">
 <meta property="og:description" content="Edificando vidas, preparando pessoas e multiplicando propósitos.">
-<meta property="og:image" content="img/logo-oficial-1200.jpg">
+<meta property="og:image" content="img/logo-reedificar-1200.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
@@ -72,7 +72,7 @@
   .marca img{width:44px;height:auto;filter:drop-shadow(0 0 12px rgba(233,208,138,.35))}
   .marca b{display:block;font-family:var(--serif);font-size:24px;line-height:1;font-weight:700}
   .marca b span{color:#FBF5E6}
-  .marca small{display:block;font-size:9.5px;letter-spacing:5px;color:#E9D08A;font-weight:700;margin-top:4px}
+  .marca small{display:block;font-size:9.5px;letter-spacing:5px;color:#E9D08A;font-weight:700;margin:0 0 4px}
   nav.menu{margin-left:auto;display:flex;align-items:center;gap:4px}
   nav.menu a{color:#E8E6F7;text-decoration:none;font-size:14.5px;font-weight:500;padding:8px 12px;border-radius:8px;position:relative}
   nav.menu a:not(.btn):hover{color:#fff}
@@ -136,6 +136,15 @@
   .lider-verso{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:26px 0 10px;font-family:var(--serif);font-style:italic;font-size:24px;color:var(--marinho)}
   .lider-verso span{font-family:var(--sans);font-style:normal;font-size:12px;letter-spacing:3px;font-weight:700;color:var(--ouro-txt)}
   .fecho{font-weight:700;color:var(--marinho);font-size:18px}
+
+
+  /* ---------- assinatura (fonte Great Vibes, licença OFL, hospedada no próprio site) ---------- */
+  @font-face{font-family:"Assinatura";src:url(fonts/great-vibes.woff2) format("woff2");font-display:swap}
+  .assinatura{margin-top:30px;display:inline-flex;flex-direction:column;align-items:flex-start}
+  .assinatura .nome-assinado{font-family:"Assinatura","Great Vibes","Brush Script MT",cursive;font-size:62px;line-height:1.05;padding:0 18px 0 4px;background:linear-gradient(120deg,#A8832F 0%,#D9B865 30%,#F3E3B0 50%,#C9A24B 70%,#8a6a1c 100%);-webkit-background-clip:text;background-clip:text;color:transparent;transform:rotate(-3deg);transform-origin:left bottom}
+  .assinatura svg{width:300px;height:30px;margin:-14px 0 0 10px;display:block}
+  .assinatura small{margin-top:6px;font-size:11.5px;letter-spacing:3px;text-transform:uppercase;color:var(--ouro-txt);font-weight:700}
+  @media (max-width:560px){.assinatura .nome-assinado{font-size:48px}.assinatura svg{width:230px}}
 
   /* ---------- frentes ---------- */
   .frente{background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.02));border:1px solid rgba(217,184,101,.35);border-radius:var(--raio);padding:26px;transition:transform .2s,border-color .2s}
@@ -363,9 +372,9 @@
 
 <header id="topo">
   <div class="wrap topo">
-    <a class="marca" href="#inicio" aria-label="Pequeno Dom · Reedificar, início">
+    <a class="marca" href="#inicio" aria-label="Ministério Reedificar, início">
       <img src="img/simbolo-192.png" alt="" width="44" height="39">
-      <div><b><span>Pequeno</span> <span class="ouro-txt">Dom</span></b><small>REEDIFICAR</small></div>
+      <div><small>MINISTÉRIO</small><b><span>Re</span><span class="ouro-txt">edificar</span></b></div>
     </a>
     <button class="menu-btn" id="menuBtn" aria-label="Abrir menu" aria-expanded="false">☰</button>
     <nav class="menu" id="menu">
@@ -395,9 +404,9 @@
     <path d="M1500 600 C 1300 740 1080 840 820 960" fill="none" stroke="url(#fx)" stroke-width="1.4" opacity=".55"/>
   </svg>
   <div class="wrap">
-    <img class="hero-simbolo" src="img/simbolo-oficial.png" alt="Símbolo do Ministério Pequeno Dom: broto saindo de uma Bíblia aberta" width="150" height="134">
-    <h1 class="hero-nome"><span>Pequeno</span> <span class="ouro-txt">Dom</span></h1>
-    <div class="linha-ouro"><span class="reedificar">REEDIFICAR</span></div>
+    <img class="hero-simbolo" src="img/simbolo-oficial.png" alt="Símbolo do Ministério Reedificar: broto saindo de uma Bíblia aberta" width="150" height="134">
+    <div class="linha-ouro" style="margin:0 auto 14px"><span class="reedificar">MINISTÉRIO</span></div>
+    <h1 class="hero-nome"><span>Re</span><span class="ouro-txt">edificar</span></h1>
     <p class="hero-verso">“Levantemo-nos e edifiquemos.”</p>
     <div class="linha-ouro" style="max-width:640px;margin-top:6px"><span class="ref">NEEMIAS 2:18</span></div>
     <p class="hero-frase">Edificando vidas, preparando pessoas e multiplicando propósitos.</p>
@@ -416,8 +425,8 @@
       <div class="surge">
         <span class="eyebrow">Quem somos</span>
         <h2>Um ministério para <span class="ouro-txt">reedificar vidas</span></h2>
-        <p class="lead">O Pequeno Dom é um ministério evangelístico que existe para edificar vidas pela Palavra, acolher pessoas e levar esperança a diferentes territórios, com propósito, ordem e cuidado.</p>
-        <p class="lead" style="margin-top:14px">Neemias recebeu de Deus uma missão: reconstruir os muros de Jerusalém. Ele não fez isso sozinho. Preparou pessoas, deu a cada uma o seu lugar e trabalhou junto com elas até a obra ser cumprida. O Pequeno Dom segue esse mesmo caminho: temos uma missão, reconstruir vidas, famílias e comunidades, e preparamos quem chega para servir conosco nela.</p>
+        <p class="lead">O Ministério Reedificar é um ministério evangelístico que existe para edificar vidas pela Palavra, acolher pessoas e levar esperança a diferentes territórios, com propósito, ordem e cuidado.</p>
+        <p class="lead" style="margin-top:14px">Neemias recebeu de Deus uma missão: reconstruir os muros de Jerusalém. Ele não fez isso sozinho. Preparou pessoas, deu a cada uma o seu lugar e trabalhou junto com elas até a obra ser cumprida. O Ministério Reedificar segue esse mesmo caminho: temos uma missão, reconstruir vidas, famílias e comunidades, e preparamos quem chega para servir conosco nela.</p>
       </div>
       <div class="mv surge">
         <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg></div>
@@ -452,7 +461,7 @@
       <div class="palavra ouro-txt" style="margin-top:14px">Reedificar</div>
       <div class="silabas">RE · E · DI · FI · CAR &nbsp;·&nbsp; verbo</div>
       <p class="def">Edificar de novo. Reconstruir o que foi derrubado, sobre um fundamento firme.</p>
-      <p style="font-family:var(--sans);font-size:16px;color:#C9C6EA;margin-top:22px">Quando Neemias viu os muros de Jerusalém em ruínas, não ficou só no lamento: chamou o povo para reconstruir, e todos responderam “Levantemo-nos e edifiquemos” (Neemias 2:17-18). É isso que o Pequeno Dom deseja ser: um lugar onde o que está quebrado volta a ser levantado, pela Palavra e para a glória de Deus.</p>
+      <p style="font-family:var(--sans);font-size:16px;color:#C9C6EA;margin-top:22px">Quando Neemias viu os muros de Jerusalém em ruínas, não ficou só no lamento: chamou o povo para reconstruir, e todos responderam “Levantemo-nos e edifiquemos” (Neemias 2:17-18). É isso que o Reedificar deseja ser: um lugar onde o que está quebrado volta a ser levantado, pela Palavra e para a glória de Deus.</p>
     </div>
     <div class="pilares surge">
       <div class="pilar"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.3l7.8-7.8 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg></div><div><b>Reedificar vidas</b><span>Cura, restauração e propósito para quem foi ferido pelo caminho.</span></div></div>
@@ -499,7 +508,7 @@
       <aside class="lider-card surge">
         <div class="monograma ouro-txt" aria-hidden="true">GM</div>
         <h3>Grasiele Morais</h3>
-        <div class="papel">Fundadora do Pequeno Dom · Reedificar</div>
+        <div class="papel">Fundadora do Ministério Reedificar</div>
         <p class="essencia">Neemias não começou com uma estrutura pronta. Começou com um coração sensibilizado, uma oração e a disposição de se levantar para reconstruir.</p>
       </aside>
       <div class="lider-texto surge">
@@ -507,10 +516,17 @@
         <p>Ao longo dos anos, passei por diferentes experiências profissionais e pessoais que me ensinaram sobre responsabilidade, organização, perseverança, serviço e cuidado com pessoas. Nem sempre compreendi o propósito de cada etapa, mas hoje consigo olhar para trás e perceber que muitas experiências também podem fazer parte de uma preparação.</p>
         <p>Foi durante meus estudos sobre Neemias que comecei a enxergar com mais profundidade o significado de reconstruir. Neemias não recebeu apenas uma notícia sobre os muros de Jerusalém; ele sentiu o peso daquela realidade, buscou a Deus em oração, recebeu direção e se levantou para mobilizar pessoas em torno de uma missão.</p>
         <p class="destaque">Sua história me ensina que uma obra começa antes mesmo de ser vista: começa no coração, na oração, no discernimento e na disposição de servir.</p>
-        <p>É dessa inspiração que nasce o Pequeno Dom — Reedificar: um propósito de edificar vidas por meio da Palavra, preparar pessoas, desenvolver talentos e incentivar cada um a reconhecer e colocar em prática aquilo que Deus confiou às suas mãos.</p>
+        <p>É dessa inspiração que nasce o Reedificar: um propósito de edificar vidas por meio da Palavra, preparar pessoas, desenvolver talentos e incentivar cada um a reconhecer e colocar em prática aquilo que Deus confiou às suas mãos.</p>
         <p>Não se trata apenas de construir uma estrutura, mas de participar de uma obra que alcance pessoas, forme novas lideranças e continue dando frutos.</p>
         <div class="lider-verso">“Levantemo-nos e edifiquemos.” <span>NEEMIAS 2:18</span></div>
         <p class="fecho">Acredito que toda grande reconstrução começa com um passo de fé. E este é o nosso primeiro passo.</p>
+        <div class="assinatura" aria-label="Assinatura de Grasiele Morais">
+          <span class="nome-assinado">Grasiele Morais</span>
+          <svg viewBox="0 0 300 30" aria-hidden="true"><defs><linearGradient id="assOuro" x1="0" x2="1"><stop offset="0" stop-color="#A8832F"/><stop offset=".45" stop-color="#E9D08A"/><stop offset="1" stop-color="#A8832F" stop-opacity="0"/></linearGradient></defs>
+            <path d="M6 18 C 70 6, 150 26, 230 12 S 290 8, 296 10" fill="none" stroke="url(#assOuro)" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M40 22 C 110 16, 180 24, 250 18" fill="none" stroke="url(#assOuro)" stroke-width="1" stroke-linecap="round" opacity=".6"/></svg>
+          <small>Fundadora do Ministério Reedificar</small>
+        </div>
       </div>
     </div>
   </div>
@@ -523,7 +539,7 @@
     <div class="surge" style="text-align:center;max-width:760px;margin:0 auto 46px">
       <span class="eyebrow">O que fazemos</span>
       <h2>Seis frentes, <span class="ouro-txt">um só propósito</span></h2>
-      <p class="lead" style="margin:0 auto">O Pequeno Dom não é só um ministério de estudos e eventos. Ele atua em frentes que se completam.</p>
+      <p class="lead" style="margin:0 auto">O Ministério Reedificar não é só um ministério de estudos e eventos. Ele atua em frentes que se completam.</p>
     </div>
     <div class="grid g3">
       <div class="frente surge"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h7a3 3 0 0 1 3 3v14a2 2 0 0 0-2-2H2zM22 4h-7a3 3 0 0 0-3 3v14a2 2 0 0 1 2-2h8z"/></svg></div><h3>Formar pessoas</h3><p>Ensina a Palavra e acompanha o crescimento de quem caminha conosco.</p><small>Estudos bíblicos · trilhas de discipulado · grupos</small></div>
@@ -548,7 +564,7 @@
     <div class="surge" style="text-align:center;max-width:780px;margin:0 auto">
       <span class="eyebrow">Nossa caminhada</span>
       <h2>Um muro se levanta <span class="ouro-txt">trecho por trecho</span></h2>
-      <p class="lead" style="margin:0 auto">Neemias não reconstruiu tudo de uma vez. O Pequeno Dom também não: esta é a direção que pretendemos seguir, uma fase de cada vez, no tempo de Deus.</p>
+      <p class="lead" style="margin:0 auto">Neemias não reconstruiu tudo de uma vez. O Ministério Reedificar também não: esta é a direção que pretendemos seguir, uma fase de cada vez, no tempo de Deus.</p>
     </div>
     <div class="numeros" id="numeros" data-oculto style="margin-top:40px"></div>
     <ol class="linha-tempo" id="linhaTempo">
@@ -566,7 +582,7 @@
     <div class="surge">
       <span class="eyebrow">Preparando quem serve conosco</span>
       <h2>Como Neemias, <span class="ouro-txt">construímos juntos</span></h2>
-      <p class="lead">Neemias preparou as pessoas para trabalhar com ele naquilo que precisava cumprir. Do mesmo jeito, quem se une ao Pequeno Dom passa por um caminho de estudo no livro de Neemias, do capítulo 1 ao 13, para entender a missão, aprender a servir em equipe e assumir o seu lugar na obra: liderança, organização, trabalho em equipe, respeito e integridade, aplicados aos dias de hoje.</p>
+      <p class="lead">Neemias preparou as pessoas para trabalhar com ele naquilo que precisava cumprir. Do mesmo jeito, quem se une ao Ministério Reedificar passa por um caminho de estudo no livro de Neemias, do capítulo 1 ao 13, para entender a missão, aprender a servir em equipe e assumir o seu lugar na obra: liderança, organização, trabalho em equipe, respeito e integridade, aplicados aos dias de hoje.</p>
       <div class="etapas-form">
         <div class="etapa-f"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h7a3 3 0 0 1 3 3v14a2 2 0 0 0-2-2H2zM22 4h-7a3 3 0 0 0-3 3v14a2 2 0 0 1 2-2h8z"/></svg></div><div><b>12 etapas de estudo</b><span>Contexto, princípios e aplicação para hoje, com perguntas de reflexão.</span></div></div>
         <div class="etapa-f"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></div><div><b>Revisão do que foi aprendido</b><span>Perguntas ao final para cada pessoa conferir o que aprendeu.</span></div></div>
@@ -608,7 +624,7 @@
     <div class="encontros" id="listaEncontros" data-oculto></div>
     <div class="em-breve surge" id="semEncontros">
       <div class="ic" style="width:58px;height:58px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></div>
-      <div><h3>A agenda está sendo preparada</h3><p>Em breve, as datas dos encontros do Pequeno Dom vão aparecer aqui. Deixe seu contato e avisamos você primeiro.</p></div>
+      <div><h3>A agenda está sendo preparada</h3><p>Em breve, as datas dos encontros do Ministério Reedificar vão aparecer aqui. Deixe seu contato e avisamos você primeiro.</p></div>
       <a class="btn btn-ouro" href="#novidades">Quero ser avisado</a>
     </div>
   </div>
@@ -626,8 +642,8 @@
     <div class="kits">
       <article class="kit surge">
         <div class="kit-topo"><h3>Kit <em class="ouro-txt">Essencial</em></h3></div>
-        <div class="kit-img"><img src="img/kit-essencial.jpg" alt="Kit Essencial: bolsa, caderno de anotações, caneta e marcador de página com a marca Pequeno Dom" loading="lazy" width="424" height="304"></div>
-        <div class="kit-corpo"><p>Tudo o que você precisa para participar e levar um pouco do Pequeno Dom.</p>
+        <div class="kit-img"><img src="img/kit-essencial.jpg" alt="Kit Essencial: bolsa, caderno de anotações, caneta e marcador de página com a marca do ministério" loading="lazy" width="424" height="304"></div>
+        <div class="kit-corpo"><p>Tudo o que você precisa para participar e levar um pouco do Ministério Reedificar.</p>
           <ul><li>Caderno de anotações</li><li>Caneta personalizada</li><li>Marcador de página</li><li>Cartão de boas-vindas</li></ul>
           <a class="btn btn-marinho" href="#contato" data-kit="Kit Essencial">Quero este kit</a></div>
       </article>
@@ -663,7 +679,7 @@
     <div class="surge" style="max-width:760px">
       <span class="eyebrow">Mensagens</span>
       <h2>A Palavra que <span class="ouro-txt">reedifica</span></h2>
-      <p class="lead">Estudos e mensagens do Pequeno Dom para assistir e compartilhar.</p>
+      <p class="lead">Estudos e mensagens do Ministério Reedificar para assistir e compartilhar.</p>
     </div>
     <div class="videos" id="listaVideos"></div>
     <div style="margin-top:26px" id="maisVideos" data-oculto><a class="btn btn-marinho" target="_blank" rel="noopener">Ver todas no YouTube →</a></div>
@@ -680,7 +696,7 @@
     </div>
     <div class="livros">
       <div class="livro surge">
-        <div class="capa c1"><span class="tag">Pequeno Dom</span><h3>O processo dói, o propósito cura</h3><img class="mini" src="img/simbolo-192.png" alt="" width="46" height="41"></div>
+        <div class="capa c1"><span class="tag">Reedificar</span><h3>O processo dói, o propósito cura</h3><img class="mini" src="img/simbolo-192.png" alt="" width="46" height="41"></div>
         <span class="chip">Livro do ministério</span>
         <p>Uma jornada sobre os processos que Deus usa para curar e dar propósito à nossa história.</p>
       </div>
@@ -764,7 +780,7 @@
       <ul class="destinos" id="destinos"></ul>
     </div>
     <div class="pix surge">
-      <img id="pixQr" alt="QR Code Pix para doar ao Pequeno Dom" data-oculto>
+      <img id="pixQr" alt="QR Code Pix para doar ao Ministério Reedificar" data-oculto>
       <b style="color:var(--marinho);font-size:18px">Doe por Pix</b>
       <div class="chave"><code id="pixChave"></code><button class="btn btn-marinho" type="button" id="pixCopiar" style="padding:9px 16px;font-size:14px">Copiar</button></div>
       <small id="pixInfo"></small>
@@ -804,14 +820,14 @@
   <div class="wrap">
     <div class="rodape">
       <div>
-        <a class="marca" href="#inicio" style="padding:0"><img src="img/simbolo-192.png" alt="" width="44" height="39"><div><b><span>Pequeno</span> <span class="ouro-txt">Dom</span></b><small>REEDIFICAR</small></div></a>
+        <a class="marca" href="#inicio" style="padding:0"><img src="img/simbolo-192.png" alt="" width="44" height="39"><div><small>MINISTÉRIO</small><b><span>Re</span><span class="ouro-txt">edificar</span></b></div></a>
         <p class="frase">Edificando vidas, preparando pessoas e multiplicando propósitos.</p>
         <div class="redes" data-redes data-oculto style="margin-top:16px"></div>
       </div>
       <div><h4>Ministério</h4><a href="#quem-somos">Quem somos</a><a href="#reedificar">O que é Reedificar</a><a href="#neemias">Por que Neemias</a><a href="#lideranca">Quem está à frente</a><a href="#caminhada">Nossa caminhada</a><a href="#frentes">Frentes</a><a href="#estrutura">Estrutura</a></div>
       <div><h4>Participe</h4><a href="#formacao">Servir conosco</a><a href="#encontros">Encontros</a><a href="#kits">Kits</a><a href="#biblioteca">Biblioteca</a><a href="#novidades">Receber novidades</a><a href="#apoie" data-se-apoie data-oculto>Apoie</a><a href="#contato">Contato</a></div>
     </div>
-    <div class="copy"><span>© <span id="ano">2027</span> Ministério Pequeno Dom · Reedificar</span><i>“Levantemo-nos e edifiquemos.” · Neemias 2:18</i></div>
+    <div class="copy"><span>© <span id="ano">2027</span> Ministério Reedificar</span><i>“Levantemo-nos e edifiquemos.” · Neemias 2:18</i></div>
   </div>
 </footer>
 
@@ -878,7 +894,7 @@
     const vids = (d.mensagens || []).map(v => ({ ...v, id: idYoutube(v.youtube) })).filter(v => v.id);
     if (vids.length) {
       $('#listaVideos').innerHTML = vids.slice(0, 6).map(v => `<article class="video"><button type="button" data-yt="${v.id}" style="background-image:url(https://i.ytimg.com/vi/${v.id}/hqdefault.jpg)" aria-label="Assistir: ${esc(v.titulo)}"></button><h3>${esc(v.titulo || 'Mensagem')}</h3></article>`).join('');
-      $('#listaVideos').querySelectorAll('[data-yt]').forEach(b => b.addEventListener('click', () => { b.outerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${b.dataset.yt}?autoplay=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen title="Mensagem do Pequeno Dom"></iframe>`; }));
+      $('#listaVideos').querySelectorAll('[data-yt]').forEach(b => b.addEventListener('click', () => { b.outerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${b.dataset.yt}?autoplay=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen title="Mensagem do Ministério Reedificar"></iframe>`; }));
       mostra($('#mensagens'), true);
       if (d.redes && d.redes.youtube) { $('#maisVideos a').href = d.redes.youtube; mostra($('#maisVideos'), true); }
     }
@@ -908,7 +924,7 @@
     try {
       const r = await fetch(window.PD_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: 'inscreverNovidades', args: [d] }) });
       const j = await r.json(); if (!j.ok) throw new Error(j.erro || 'Não foi possível cadastrar.');
-      fN.reset(); msg('Pronto! Você vai receber as novidades do Pequeno Dom.', 'ok');
+      fN.reset(); msg('Pronto! Você vai receber as novidades do Ministério Reedificar.', 'ok');
     } catch (e) { msg(String(e.message || e).replace(/^Error:\s*/, ''), 'erro'); }
     finally { bt.disabled = false; bt.textContent = 'Quero receber'; }
   });
@@ -926,7 +942,7 @@
       const r = await fetch(window.PD_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: 'contatoSite', args: [d] }) });
       const j = await r.json();
       if (!j.ok) throw new Error(j.erro || 'Não foi possível enviar.');
-      form.reset(); msg('Mensagem enviada! Obrigado por falar com o Pequeno Dom. Em breve a liderança responde.', 'ok');
+      form.reset(); msg('Mensagem enviada! Obrigado por falar com o Reedificar. Em breve a liderança responde.', 'ok');
     } catch (e) { msg(String(e.message || e).replace(/^Error:\s*/, '') || 'Não foi possível enviar agora.', 'erro'); }
     finally { btn.disabled = false; btn.textContent = 'Enviar mensagem'; }
   });

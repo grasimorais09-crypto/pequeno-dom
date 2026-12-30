@@ -1,5 +1,5 @@
 /**
- * PEQUENO DOM — Compartilhamento seletivo e exportação
+ * REEDIFICAR — Compartilhamento seletivo e exportação
  *
  * Compartilhar: cria uma CÓPIA FIXA (snapshot) só do item escolhido, guardada na aba
  * "compartilhamentos". O projeto separado "Pequeno Dom - Público" mostra essa cópia por um link
@@ -334,7 +334,7 @@ function refazerDocumento_(pastaId, arquivoId) {
 
 /** Monta um Google Doc temporário com os estudos e devolve o .docx. */
 function docxDaPasta_(pastaId) {
-  const doc = DocumentApp.create('Pequeno Dom (temporário)');
+  const doc = DocumentApp.create('Reedificar (temporário)');
   try {
     escreverDocPasta_(doc.getBody(), pastaId);
     doc.saveAndClose();
@@ -364,7 +364,7 @@ function escreverDocPasta_(body, pastaId) {
   capa('ESTUDOS BÍBLICOS', 11, OURO, true, false, 160);
   capa(String(p['Nome'] || 'Estudos'), 40, AZUL, true, false, 6);
   capa('Compilado dos estudos da pasta "' + String(p['Nome'] || '') + '"', 13, '#444444', false, true);
-  capa('Pequeno Dom · ' + estudos.length + ' estudo(s) · atualizado em ' + Utilities.formatDate(new Date(), tz, "dd/MM/yyyy 'às' HH:mm"), 10, CINZA);
+  capa('Reedificar · ' + estudos.length + ' estudo(s) · atualizado em ' + Utilities.formatDate(new Date(), tz, "dd/MM/yyyy 'às' HH:mm"), 10, CINZA);
   body.appendPageBreak();
   body.appendParagraph('Sumário').setHeading(DocumentApp.ParagraphHeading.HEADING1);
   estudos.forEach(function (e) { body.appendListItem(String(e['Título'] || 'Estudo').trim()).setGlyphType(DocumentApp.GlyphType.BULLET); });

@@ -1,5 +1,5 @@
 /**
- * PEQUENO DOM — PÚBLICO (projeto Apps Script SEPARADO)
+ * REEDIFICAR — PÚBLICO (projeto Apps Script SEPARADO)
  *
  * Este projeto só faz uma coisa: mostrar um item compartilhado a partir do token do link.
  * Ele não tem nenhuma outra função acessível pelo navegador, então quem abre o link
@@ -28,7 +28,7 @@ function doGet(e) {
   t.dados = dados;
   t.erro = erro;
   return t.evaluate()
-    .setTitle(dados ? dados.titulo + ' · Pequeno Dom' : 'Pequeno Dom')
+    .setTitle(dados ? dados.titulo + ' · Reedificar' : 'Reedificar')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 

@@ -39,7 +39,7 @@ const linhaDourada = (texto, tam, esp, fam = 'Cormorant', peso = 700) => `<div s
   <div style="flex:1;height:2px;background:linear-gradient(90deg,transparent,#D9B865 30%,#FFF1BF)"></div>
   <span style="font-family:${fam};font-weight:${peso};font-size:${tam}px;letter-spacing:${esp}em;padding-left:${esp}em;text-transform:uppercase;background:${OURO_TXT};-webkit-background-clip:text;color:transparent">${texto}</span>
   <div style="flex:1;height:2px;background:linear-gradient(270deg,transparent,#D9B865 30%,#FFF1BF)"></div></div>`;
-const nome = tam => `<div style="font-family:Cormorant;font-weight:700;font-size:${tam}px;line-height:1;letter-spacing:-.01em"><span style="color:#F8F1DA">Pequeno</span> <span style="background:${OURO_TXT};-webkit-background-clip:text;color:transparent">Dom</span></div>`;
+const nome = tam => `<div style="font-family:Cormorant;font-weight:700;font-size:${tam}px;line-height:1;letter-spacing:-.01em"><span style="color:#F8F1DA">Re</span><span style="background:${OURO_TXT};-webkit-background-clip:text;color:transparent">edificar</span></div>`;
 const pagina = (w, h, corpo, fundo = 'transparent') => `<html><head><style>${CSS_FONTES}html,body{margin:0;background:${fundo}}</style></head><body><div style="width:${w}px;height:${h}px;position:relative;overflow:hidden">${corpo}</div></body></html>`;
 
 const PECAS = [
@@ -52,21 +52,18 @@ const PECAS = [
   // kit da marca
   ['marca/icone-app-1024.png', 1024, 1024, () => pagina(1024, 1024, icone(1024, 224, 9))],
   ['marca/perfil-quadrado-1080.png', 1080, 1080, () => pagina(1080, 1080, `<div style="position:absolute;inset:0;background:${NAVY}"></div>${faixas(1080, 1080)}
-     <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:44px">${icone(440, 96, 9)}${nome(128)}
-     <div style="width:620px">${linhaDourada('Reedificar', 46, .42)}</div></div>`)],
+     <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:44px">${icone(440, 96, 9)}<div style="display:flex;flex-direction:column;align-items:center;gap:18px"><div style="width:620px">${linhaDourada('Ministério', 40, .42)}</div>${nome(140)}</div></div>`)],
   ['marca/perfil-redondo-1080.png', 1080, 1080, () => pagina(1080, 1080, `<div style="position:absolute;inset:0;border-radius:50%;overflow:hidden;background:${NAVY}">${faixas(1080, 1080)}</div>
-     <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px;padding-top:10px">${icone(400, 88, 9)}${nome(104)}
-     <div style="width:500px">${linhaDourada('Reedificar', 36, .42)}</div></div>`)],
+     <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px;padding-top:10px">${icone(400, 88, 9)}<div style="display:flex;flex-direction:column;align-items:center;gap:14px"><div style="width:500px">${linhaDourada('Ministério', 32, .42)}</div>${nome(116)}</div></div>`)],
   ['marca/logo-completa-1600x1067.png', 1600, 1067, () => pagina(1600, 1067, `<div style="position:absolute;inset:0;background:${NAVY}"></div>${faixas(1600, 1067)}
      <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 160px">
-       ${icone(300, 66, 9)}<div style="height:34px"></div>${nome(150)}<div style="height:18px"></div>
-       ${linhaDourada('Reedificar', 60, .42)}<div style="height:22px"></div>
+       ${icone(300, 66, 9)}<div style="height:30px"></div>
+       ${linhaDourada('Ministério', 44, .42)}<div style="height:10px"></div>${nome(170)}<div style="height:22px"></div>
        <div style="font-family:Cormorant;font-style:italic;font-weight:600;font-size:66px;color:#F8F1DA">“Levantemo-nos e edifiquemos.”</div><div style="height:12px"></div>
        <div style="width:1000px">${linhaDourada('Neemias 2:18', 30, .24, 'DMSans', 600)}</div><div style="height:38px"></div>
        <div style="font-family:DMSans;font-weight:500;font-size:28px;letter-spacing:.2em;line-height:1.7;text-transform:uppercase;color:#E9E2C8">Edificando vidas, preparando pessoas<br>e multiplicando propósitos.</div></div>`)],
   ['marca/logo-horizontal-claro-1600x480.png', 1600, 480, () => pagina(1600, 480, `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:54px;padding:0 80px">${icone(300, 66, 9)}
-     <div><div style="font-family:Cormorant;font-weight:700;font-size:140px;line-height:1"><span style="color:${AZUL}">Pequeno</span> <span style="background:linear-gradient(115deg,#9a7420,#C9A24B 45%,#8a6a12);-webkit-background-clip:text;color:transparent">Dom</span></div>
-     <div style="font-family:Cormorant;font-weight:700;font-size:48px;letter-spacing:.42em;color:#a8841f;margin-top:10px">REEDIFICAR</div>
+     <div><div style="font-family:Cormorant;font-weight:700;font-size:44px;letter-spacing:.42em;color:#a8841f;margin-bottom:6px">MINISTÉRIO</div><div style="font-family:Cormorant;font-weight:700;font-size:150px;line-height:1"><span style="color:${AZUL}">Re</span><span style="background:linear-gradient(115deg,#9a7420,#C9A24B 45%,#8a6a12);-webkit-background-clip:text;color:transparent">edificar</span></div>
      <div style="font-family:Cormorant;font-style:italic;font-weight:600;font-size:38px;color:#3d3a5c;margin-top:6px">“Levantemo-nos e edifiquemos.” · Neemias 2:18</div></div></div>`, '#FBF8F1')]
 ];
 

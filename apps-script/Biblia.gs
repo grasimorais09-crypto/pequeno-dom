@@ -1,5 +1,5 @@
 /**
- * PEQUENO DOM — Bíblia
+ * REEDIFICAR — Bíblia
  *
  * Fonte principal: NVI (ou outra versão licenciada) via YouVersion Platform API.
  *   - O texto é buscado capítulo a capítulo e fica só em cache temporário (6 h).
@@ -371,7 +371,7 @@ function importarVpl_(conteudo) {
   const id = blivreId_();
   if (id) { try { ss = SpreadsheetApp.openById(id); } catch (e) { ss = null; } }
   if (!ss) {
-    ss = SpreadsheetApp.create('Pequeno Dom - Bíblia Livre');
+    ss = SpreadsheetApp.create('Reedificar - Bíblia Livre');
     try { DriveApp.getFileById(ss.getId()).moveTo(pastaApp_()); } catch (e) { /* opcional */ }
   }
   let sh = ss.getSheetByName('versiculos') || ss.insertSheet('versiculos');

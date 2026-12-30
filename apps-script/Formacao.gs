@@ -1,5 +1,5 @@
 /**
- * PEQUENO DOM — Formação
+ * REEDIFICAR — Formação
  *
  * Trilhas de ensino do ministério (ex.: "Novos líderes"), divididas em etapas.
  * A administradora monta as trilhas (pode trazer uma pasta de estudos inteira),
@@ -529,7 +529,7 @@ function marcarConclusaoVista(inscricaoId) {
 }
 
 /* ===================== TRILHA PRONTA: NEEMIAS ======================
- * Material próprio do Pequeno Dom (sem citação longa de tradução bíblica:
+ * Material próprio do Ministério Reedificar (sem citação longa de tradução bíblica:
  * as passagens vão como referência, para ler na Bíblia do app).
  */
 const TRILHA_NEEMIAS_ = {
@@ -575,7 +575,7 @@ const TRILHA_NEEMIAS_ = {
       'Antes de apresentar um projeto à liderança, a um parceiro ou a uma empresa, saiba **o que você precisa, quanto tempo leva e quem precisa estar envolvido**. =={amarelo}Um pedido claro mostra responsabilidade e respeito pelo tempo do outro.==']},
     { t: 'Ver a realidade e compartilhar a visão', r: 'Ne 2:11-20', p: [
       'Antes de propor mudanças, você costuma ouvir e observar a realidade? Como?',
-      'Como você comunicaria a visão do Pequeno Dom a alguém em poucas frases?',
+      'Como você comunicaria a visão do Reedificar a alguém em poucas frases?',
       'Como reagir quando alguém zomba ou desacredita do que Deus colocou no seu coração?'], c: [
       '**O que aconteceu**',
       'Ao chegar a Jerusalém, Neemias esperou três dias. Depois saiu de noite, com poucos homens, e inspecionou os muros sem contar a ninguém o que Deus havia colocado no seu coração (2:12-16). Só então reuniu os líderes e apresentou a situação e a visão: “venham, vamos reconstruir” (2:17). Contou como Deus o havia ajudado e o que o rei dissera, e o povo respondeu: “Levantemo-nos e edifiquemos” (2:18). Sambalate, Tobias e Gesém zombaram (2:19), e Neemias respondeu com firmeza: o Deus dos céus nos fará prosperar (2:20).',

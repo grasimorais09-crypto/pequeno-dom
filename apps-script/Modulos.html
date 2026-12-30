@@ -1,6 +1,6 @@
 <script>
 /* =====================================================================
-   PEQUENO DOM — módulos de registros
+   REEDIFICAR — módulos de registros
    Diário, Estudos e Biblioteca (editor genérico), Meus Escritos,
    Testemunhos e a página do Assistente IA.
    ===================================================================== */
@@ -1334,7 +1334,7 @@ async function dialogoDocumentoPasta(pasta) {
         <input id="dpLink" placeholder="https://drive.google.com/file/d/...">
         <div class="btnrow" style="margin-top:8px"><button class="btn sm" id="dpLigar">Ligar este documento</button></div></div>
       <div class="panel" style="margin:10px 0"><b>Criar um documento novo</b>
-        <p class="muted small" style="margin:4px 0 8px">Cria "Estudos sobre ${esc(pasta.nome)}.docx" na pasta do Pequeno Dom no seu Drive.</p>
+        <p class="muted small" style="margin:4px 0 8px">Cria "Estudos sobre ${esc(pasta.nome)}.docx" na pasta do ministério no seu Drive.</p>
         <button class="btn sm sec" id="dpCriar">Criar documento</button></div>
       <p class="muted small">Atenção: o conteúdo do documento é refeito a partir dos estudos. Edições feitas direto no documento são substituídas na próxima atualização; escreva sempre no app.</p>
       <div class="actions"><span class="spacer"></span><button class="btn ghost" data-act="fecharModal">Fechar</button></div>`;
@@ -1814,19 +1814,19 @@ function certificadoSvg(c, simbolo) {
       ${[[38, 38, 1], [1084, 38, -1], [38, 755, 1], [1084, 755, -1]].map(([x, y, sx], k) => `<g transform="translate(${x} ${y}) scale(${sx} ${k > 1 ? -1 : 1})"><path d="M0 0 L34 0 M0 0 L0 34" stroke="url(#cOuro)" stroke-width="3"/><circle cx="10" cy="10" r="3.2" fill="#E9D08A"/></g>`).join('')}
     </svg>
     <div class="cert-topo"><div class="cert-logo">${simbolo}</div>
-      <div><div class="cert-marca"><span>Pequeno</span> <b>Dom</b></div><div class="cert-reed">REEDIFICAR</div></div></div>
+      <div><div class="cert-reed" style="margin:0 0 6px">MINISTÉRIO</div><div class="cert-marca"><span>Re</span><b>edificar</b></div></div></div>
     <div class="cert-titulo">Certificado</div>
     <div class="cert-sub"><span></span>DE CONCLUSÃO<span></span></div>
     <p class="cert-l1">Certificamos que</p>
     <div class="cert-nome">${esc(c.nome)}</div>
-    <p class="cert-texto">concluiu a trilha de formação <b>${esc(c.trilha)}</b>${c.cargaHoras ? `, com carga horária de <b>${c.cargaHoras} horas</b>` : ''}, no Ministério Pequeno Dom · Reedificar, em ${esc(dataExtenso(c.concluidaEm))}.</p>
+    <p class="cert-texto">concluiu a trilha de formação <b>${esc(c.trilha)}</b>${c.cargaHoras ? `, com carga horária de <b>${c.cargaHoras} horas</b>` : ''}, no Ministério Reedificar, em ${esc(dataExtenso(c.concluidaEm))}.</p>
     ${c.nota != null ? `<p class="cert-nota">Aprovada na avaliação final com nota <b>${esc(c.nota)}</b></p>` : ''}
     <p class="cert-frase">Edificando vidas, preparando pessoas e multiplicando propósitos.</p>
     <div class="cert-base">
       <div class="cert-assina"><div class="cert-linha"></div><b>${esc(c.responsavel)}</b><span>${esc(c.cargo)}</span></div>
       <div class="cert-selo"><svg viewBox="0 0 120 120" aria-hidden="true"><defs><path id="cArco" d="M60 60 m-44 0 a44 44 0 1 1 88 0 a44 44 0 1 1 -88 0"/></defs>
         <circle cx="60" cy="60" r="57" fill="url(#cOuro)"/><circle cx="60" cy="60" r="51" fill="none" stroke="#080653" stroke-width="1" opacity=".55"/><circle cx="60" cy="60" r="33" fill="none" stroke="#080653" stroke-width="1" opacity=".55"/>
-        <text font-size="8.6" font-weight="700" letter-spacing="2.4" fill="#080653"><textPath href="#cArco">PEQUENO DOM · REEDIFICAR · NEEMIAS 2:18 ·</textPath></text></svg>
+        <text font-size="8.6" font-weight="700" letter-spacing="2.4" fill="#080653"><textPath href="#cArco">MINISTÉRIO REEDIFICAR · NEEMIAS 2:18 ·</textPath></text></svg>
         <div class="cert-selo-ic">${simbolo}</div></div>
       <div class="cert-cod"><span>Código de autenticidade</span><b>${esc(c.codigo)}</b><span>Emitido em ${esc(fmtData(c.emitidoEm))}</span></div>
     </div>
@@ -1859,7 +1859,7 @@ async function paginaCertificado(inscricaoId, p, tok) {
   $('#content').innerHTML = `<div class="btnrow" style="margin-bottom:14px"><button class="btn sm ghost" data-act="nav" data-page="formacao" data-params='${esc(JSON.stringify(voltar))}'>← Voltar</button><span style="flex:1"></span>
       ${souAdmin() ? '<button class="btn sec" id="certPdf">⎙ Imprimir (uso interno)</button>' : ''}</div>
     <div class="cert-wrap">${certificadoHtml(c)}</div>
-    <p class="muted small" style="margin-top:10px">Certificado interno e simbólico do Ministério Pequeno Dom: registra no aplicativo que a pessoa concluiu a trilha${c.nota != null ? ` e foi aprovada na avaliação final com nota ${c.nota}` : ''}.</p>`;
+    <p class="muted small" style="margin-top:10px">Certificado interno e simbólico do Ministério Reedificar: registra no aplicativo que a pessoa concluiu a trilha${c.nota != null ? ` e foi aprovada na avaliação final com nota ${c.nota}` : ''}.</p>`;
   ajustarCertificado();
   if ($('#certPdf')) $('#certPdf').onclick = () => imprimirCertificado(c);
 }

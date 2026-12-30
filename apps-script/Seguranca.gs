@@ -1,5 +1,5 @@
 /**
- * PEQUENO DOM — Acesso de usuários
+ * REEDIFICAR — Acesso de usuários
  *
  * O app é publicado como "Qualquer pessoa", então a proteção é feita NO SERVIDOR:
  *   - A interface chama tudo por rpc(token, função, argumentos).
@@ -32,7 +32,7 @@ function escritaPessoal_(fn, args) {
 }
 
 function exigirSessao_() {
-  if (!CTX_ || !CTX_.usuario) throw new Error('Acesso não autorizado. Entre novamente no Pequeno Dom.');
+  if (!CTX_ || !CTX_.usuario) throw new Error('Acesso não autorizado. Entre novamente no Reedificar.');
   return CTX_.usuario;
 }
 function usuarioAtual_() { return CTX_ && CTX_.usuario ? CTX_.usuario : null; }
@@ -171,7 +171,7 @@ function situacaoAcesso() {
  */
 function configurarAdministradora(codigo, nome, email, senha) {
   return withLock_(function () {
-    if (temUsuarios_()) throw new Error('O Pequeno Dom já está configurado. Entre com seu e-mail e senha.');
+    if (temUsuarios_()) throw new Error('O Reedificar já está configurado. Entre com seu e-mail e senha.');
     const props = PropertiesService.getScriptProperties();
     const esperado = props.getProperty('CODIGO_INSTALACAO');
     if (!esperado || String(codigo || '').trim().toUpperCase() !== esperado) throw new Error('Código de instalação incorreto. Execute setupApp no editor para ver o código.');
@@ -356,10 +356,10 @@ function enviarCodigoPorEmail(id, codigo) {
   const url = ScriptApp.getService().getUrl();
   MailApp.sendEmail({
     to: String(r['Email']),
-    subject: 'Seu acesso ao Pequeno Dom',
-    body: 'Olá, ' + r['Nome'] + '!\n\nVocê recebeu acesso ao Pequeno Dom.\n\n1. Abra: ' + url +
+    subject: 'Seu acesso ao Reedificar',
+    body: 'Olá, ' + r['Nome'] + '!\n\nVocê recebeu acesso ao Reedificar.\n\n1. Abra: ' + url +
       '\n2. Clique em "Primeiro acesso"\n3. Informe este e-mail e o código: ' + codigo +
-      '\n4. Crie sua senha.\n\nO código vale por 7 dias.\n\nPequeno Dom'
+      '\n4. Crie sua senha.\n\nO código vale por 7 dias.\n\nMinistério Reedificar'
   });
   return { ok: true };
 }
