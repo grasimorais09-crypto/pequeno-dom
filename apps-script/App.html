@@ -27,7 +27,7 @@ function apagarToken() { AUTH.token = null; try { localStorage.removeItem('pd_se
 function apiLivre(fn, ...args) {
   if (window.PD_API) {
     return fetch(window.PD_API, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args }) })
-      .catch(() => { throw new Error('Sem conexão com o servidor do Reedificar. Verifique a internet e tente de novo.'); })
+      .catch(() => { throw new Error('Sem conexão com o servidor do Chamados para Reedificar. Verifique a internet e tente de novo.'); })
       .then(r => r.json().catch(() => { throw new Error('O servidor respondeu de forma inesperada (código ' + r.status + ').'); }))
       .then(o => { if (!o.ok) throw new Error(o.erro); return o.res; });
   }
@@ -75,7 +75,7 @@ async function go(page, params) {
   closeModal();
   document.body.classList.remove('menu-aberto');
   $$('#nav button').forEach(b => b.classList.toggle('active', b.dataset.page === page));
-  setTitulo(page === 'inicio' ? saudacao() : TITULOS[page] || 'Reedificar', EYEBROWS[page]);
+  setTitulo(page === 'inicio' ? saudacao() : TITULOS[page] || 'Chamados para Reedificar', EYEBROWS[page]);
   $('#content').innerHTML = '<div class="loading"><span class="spinner"></span> Carregando...</div>';
   window.scrollTo(0, 0);
   try { await (PAGES[page] || PAGES.inicio)(S.params, S.tok); }
@@ -331,7 +331,7 @@ function textoCampo(k, v) {
 function dialogoCompartilhar(modulo, id, opcoes) {
   opcoes = opcoes || {};
   openModal(`<h2>Compartilhar</h2>
-    <p class="muted" style="line-height:1.55">Será criada uma <b>cópia somente para leitura</b> deste item. Quem tiver o link vê só isso, mais nada do Reedificar. Alterações futuras não aparecem no link.</p>
+    <p class="muted" style="line-height:1.55">Será criada uma <b>cópia somente para leitura</b> deste item. Quem tiver o link vê só isso, mais nada do Chamados para Reedificar. Alterações futuras não aparecem no link.</p>
     <div class="formgrid"><div class="field"><label>Validade</label><select id="shDias"><option value="1">1 dia</option><option value="7" selected>7 dias</option><option value="30">30 dias</option><option value="0">Sem prazo</option></select></div>
     <div class="field"><label>Versículos</label><select id="shVers"><option value="1">Incluir o texto das referências</option><option value="0">Só as referências</option></select></div></div>
     <div id="shRes"></div>
@@ -1084,7 +1084,7 @@ PAGES.config = async (p, tok) => {
 
   if (sec === 'biblia') {
     corpo.innerHTML = `<div class="panel"><div class="panelhead"><h3>Texto bíblico</h3><span class="chip ${bib.fonte ? '' : 'warn'}">${bib.fonte ? 'Em uso: ' + esc(bib.versaoNome) : 'Não configurada'}</span></div>
-      <p class="muted" style="line-height:1.6">A <b>NVI</b> pertence à Biblica, Inc. e não pode ser copiada para a sua planilha. O Reedificar busca o texto pela <b>YouVersion Platform</b> (gratuita para uso não comercial), capítulo por capítulo, e guarda só as suas marcações e referências.</p>
+      <p class="muted" style="line-height:1.6">A <b>NVI</b> pertence à Biblica, Inc. e não pode ser copiada para a sua planilha. O Chamados para Reedificar busca o texto pela <b>YouVersion Platform</b> (gratuita para uso não comercial), capítulo por capítulo, e guarda só as suas marcações e referências.</p>
       <ol class="muted small" style="line-height:1.7"><li>Crie uma conta em <a href="https:\/\/platform.youversion.com" target="_blank" rel="noopener">platform.youversion.com</a> e registre um app para obter a <b>App Key</b>.</li><li>Cole a chave abaixo e clique em Salvar.</li><li>Escolha a NVI na lista de versões liberadas para a sua chave.</li></ol>
       <div class="formgrid"><div class="field"><label>App Key da YouVersion ${bib.youversionChave ? '(configurada ✓)' : ''}</label><input id="yvKey" type="password" placeholder="${bib.youversionChave ? '•••••••• (deixe vazio para manter)' : 'Cole aqui a App Key'}" autocomplete="off"></div>
       <div class="field"><label>&nbsp;</label><div class="btnrow"><button class="btn" data-act="yvSalvar">Salvar chave</button>${bib.youversionChave ? '<button class="btn sec" data-act="yvListar">Ver versões disponíveis</button>' : ''}</div></div></div>
@@ -1124,7 +1124,7 @@ PAGES.config = async (p, tok) => {
       <div class="aviso" style="line-height:1.65">Quando você usa uma ação de IA, o texto envolvido (por exemplo, uma anotação do diário) é enviado ao <b>Google Gemini</b>.<br>
       <b>No plano gratuito</b> do Gemini, o Google pode usar esse conteúdo para melhorar os produtos e <b>revisores humanos podem lê-lo</b>; o próprio Google recomenda não enviar informações pessoais ou sensíveis nesse plano.<br>
       <b>Com faturamento ativado</b> no Google AI Studio (custo muito baixo para uso pessoal), o conteúdo não é usado para treinar modelos.<br>
-      No Reedificar a IA <b>só age quando você clica</b>, e nenhuma sugestão é aplicada sem a sua aprovação.</div>
+      No Chamados para Reedificar a IA <b>só age quando você clica</b>, e nenhuma sugestão é aplicada sem a sua aprovação.</div>
       <label class="check" style="margin-top:10px"><input type="checkbox" id="iaAviso" ${ia.avisoLido ? 'checked' : ''}> Li e entendi como meus textos são tratados ao usar a IA.</label></div>
     <div class="panel"><div class="panelhead"><h3>Conexão com o Gemini</h3><span class="chip ${ia.ativa ? '' : 'warn'}">${ia.ativa ? 'IA ativa' : ia.chave ? 'Chave salva · IA desligada' : 'Sem chave'}</span></div>
       <ol class="muted small" style="line-height:1.7"><li>Acesse <a href="https:\/\/aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> com sua conta Google e crie uma chave.</li><li>(Recomendado) ative o faturamento no projeto da chave para que seus textos não sejam usados pelo Google.</li><li>Cole a chave abaixo.</li></ol>
@@ -1153,7 +1153,7 @@ PAGES.config = async (p, tok) => {
 
   if (sec === 'compartilhar') {
     corpo.innerHTML = `<div class="panel"><div class="panelhead"><h3>App público de leitura</h3><span class="chip ${c.URLPublica ? '' : 'warn'}">${c.URLPublica ? 'Configurado ✓' : 'Não configurado'}</span></div>
-      <p class="muted" style="line-height:1.6">Os links abrem um projeto separado, <b>"Reedificar - Público"</b>, que só consegue mostrar o item compartilhado. Instale-o seguindo o README e cole aqui a URL do app da Web dele.</p>
+      <p class="muted" style="line-height:1.6">Os links abrem um projeto separado, <b>"Chamados para Reedificar - Público"</b>, que só consegue mostrar o item compartilhado. Instale-o seguindo o README e cole aqui a URL do app da Web dele.</p>
       <div class="btnrow"><input id="cUrl" class="grow" style="flex:1" value="${esc(c.URLPublica)}" placeholder="https:\/\/script.google.com/macros/s/.../exec"><button class="btn" data-act="cUrlSalvar">Salvar</button></div></div>
       <div class="panel"><div class="panelhead"><h3>Itens compartilhados</h3></div><div id="shLista"><div class="loading"><span class="spinner"></span></div></div></div>`;
     act('cUrlSalvar', b => salvar({ URLPublica: $('#cUrl').value.trim() }, b));
@@ -1216,7 +1216,7 @@ function mostrarCodigo(id, nome, email, codigo, novo) {
   openModal(`<h2>${novo ? 'Usuário criado' : 'Novo código de acesso'}</h2>
     <p>Envie para <b>${esc(nome)}</b> (${esc(email)}):</p>
     <div class="codigo">${esc(codigo)}</div>
-    <p class="muted small">Ela abre o Reedificar, toca em <b>Primeiro acesso ou esqueci a senha</b>, informa o e-mail e este código e cria a senha. O código vale por <b>7 dias</b> e só pode ser usado uma vez. Ele não aparece de novo depois que você fechar esta janela.</p>
+    <p class="muted small">Ela abre o Chamados para Reedificar, toca em <b>Primeiro acesso ou esqueci a senha</b>, informa o e-mail e este código e cria a senha. O código vale por <b>7 dias</b> e só pode ser usado uma vez. Ele não aparece de novo depois que você fechar esta janela.</p>
     <div class="actions"><button class="btn sec" data-act="cpCod">Copiar código</button><button class="btn sec" data-act="mailCod">Enviar por e-mail</button><span class="spacer"></span><button class="btn" data-act="fecharModal">Concluir</button></div>`,
     { aoFechar: () => { if (S.page === 'config') go('config', { secao: 'usuarios' }); } });
   act('cpCod', () => { try { navigator.clipboard.writeText(codigo); toast('Código copiado.'); } catch (e) { prompt('Copie o código:', codigo); } });
@@ -1269,7 +1269,7 @@ function desenharUsuario() {
   $('#sidefoot').innerHTML = `<div class="userchip"><div class="avatar">${esc((u.nome || '?').charAt(0).toUpperCase())}</div>
     <div style="min-width:0"><b>${esc(u.nome || '')}</b><small>${esc(u.perfil || '')}</small></div></div>
     <div class="sidebtns"><button data-act="instalar">⤓ Instalar no aparelho</button><button data-act="sairApp">Sair</button></div>
-    <div class="ver">REEDIFICAR · VERSÃO ${esc(S.boot.version)}</div>`;
+    <div class="ver">CHAMADOS PARA REEDIFICAR · VERSÃO ${esc(S.boot.version)}</div>`;
 }
 
 GLOBAL_ACTS.sairApp = async () => {
@@ -1300,9 +1300,7 @@ async function telaAcesso(modo, aviso) {
     catch (e) { el.innerHTML = `<div class="acesso-card"><p class="aviso">${esc(msgErro(e))}</p></div>`; return; }
   }
   const marca = `<div class="marca-grande">
-      <div class="logo logo-grande">${$('#side .logo').innerHTML}</div>
-      <div class="marca-linha"><span>Ministério</span></div>
-      <div class="marca-nome"><span class="marca-pequeno">Re</span><span class="marca-dom">edificar</span></div>
+      <img class="marca-logo-grande" src="https://grasimorais09-crypto.github.io/pequeno-dom/site/img/logo-chamados.webp" alt="Chamados para Reedificar · Ministério · Grasiele Morais" width="1400" height="434">
       <p class="marca-verso">“Levantemo-nos e edifiquemos.”</p>
       <div class="marca-linha fina"><span>Neemias 2:18</span></div>
       <p class="marca-frase">Edificando vidas, preparando pessoas e multiplicando propósitos.</p>
@@ -1321,7 +1319,7 @@ async function telaAcesso(modo, aviso) {
     <div class="field"><label for="aSenha2">Confirme a senha</label><input id="aSenha2" type="password" autocomplete="new-password" required></div>
     <button class="btn block" id="aOk">Criar senha e entrar</button></form>
     <button class="link" data-act="acModo" data-m="entrar">Já tenho senha</button>`;
-  if (modo === 'instalar') corpo = `<h1>Configurar o Reedificar</h1><p class="muted small">Crie a conta da administradora. O <b>código de instalação</b> aparece no editor do Apps Script ao executar <b>setupApp</b> (em "Registro de execução").</p>
+  if (modo === 'instalar') corpo = `<h1>Configurar o Chamados para Reedificar</h1><p class="muted small">Crie a conta da administradora. O <b>código de instalação</b> aparece no editor do Apps Script ao executar <b>setupApp</b> (em "Registro de execução").</p>
     <form id="fAcesso"><div class="field"><label for="aCodigo">Código de instalação</label><input id="aCodigo" required maxlength="8" style="text-transform:uppercase;letter-spacing:3px" autofocus></div>
     <div class="field"><label for="aNome">Seu nome</label><input id="aNome" required autocomplete="name"></div>
     <div class="field"><label for="aEmail">E-mail</label><input id="aEmail" type="email" autocomplete="username" required></div>
@@ -1354,12 +1352,12 @@ GLOBAL_ACTS.acModo = el => telaAcesso(el.dataset.m);
 // Instalação de verdade (PWA) quando o navegador oferece; senão, mostra o passo a passo.
 let PROMPT_INSTALACAO = null;
 window.addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); PROMPT_INSTALACAO = ev; });
-window.addEventListener('appinstalled', () => { PROMPT_INSTALACAO = null; toast('Reedificar instalado neste aparelho.'); });
+window.addEventListener('appinstalled', () => { PROMPT_INSTALACAO = null; toast('Chamados para Reedificar instalado neste aparelho.'); });
 const APP_INSTALADO = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
 
 GLOBAL_ACTS.instalar = async () => {
   document.body.classList.remove('menu-aberto');
-  if (APP_INSTALADO()) return toast('Você já está usando o Reedificar instalado.');
+  if (APP_INSTALADO()) return toast('Você já está usando o Chamados para Reedificar instalado.');
   if (PROMPT_INSTALACAO) {
     const p = PROMPT_INSTALACAO; PROMPT_INSTALACAO = null;
     p.prompt();
@@ -1369,11 +1367,11 @@ GLOBAL_ACTS.instalar = async () => {
   const ua = navigator.userAgent || '';
   const ios = /iPhone|iPad|iPod/i.test(ua), android = /Android/i.test(ua);
   const bloco = (titulo, passos, destaque) => `<div class="ia-bloco" style="${destaque ? 'border-color:var(--gold)' : ''}"><h4>${titulo}${destaque ? ' <span class="chip gold">seu aparelho</span>' : ''}</h4>${passos.map((p, i) => `<p>${i + 1}. ${p}</p>`).join('')}</div>`;
-  openModal(`<h2>Instalar o Reedificar</h2>
+  openModal(`<h2>Instalar o Chamados para Reedificar</h2>
     <p class="muted small">O app ganha um ícone na tela inicial e abre direto, como um aplicativo.</p>
-    ${bloco('Android (Chrome)', ['Abra o Reedificar no Chrome.', 'Toque no menu <b>⋮</b> (canto superior direito).', 'Toque em <b>Adicionar à tela inicial</b> (ou <b>Instalar app</b>).', 'Confirme o nome <b>Reedificar</b> e toque em <b>Adicionar</b>.'], android)}
-    ${bloco('iPhone ou iPad (Safari)', ['Abra o Reedificar no <b>Safari</b>.', 'Toque no botão <b>Compartilhar</b> (quadrado com seta para cima).', 'Role e toque em <b>Adicionar à Tela de Início</b>.', 'Toque em <b>Adicionar</b>.'], ios)}
-    ${bloco('Computador (Chrome ou Edge)', ['Abra o Reedificar no navegador.', 'Chrome: menu <b>⋮ → Transmitir, salvar e compartilhar → Criar atalho</b> e marque <b>Abrir como janela</b>. Edge: menu <b>… → Aplicativos → Instalar este site como um aplicativo</b>.', 'O Reedificar passa a abrir em janela própria, com atalho na área de trabalho.'], !ios && !android)}
+    ${bloco('Android (Chrome)', ['Abra o Chamados para Reedificar no Chrome.', 'Toque no menu <b>⋮</b> (canto superior direito).', 'Toque em <b>Adicionar à tela inicial</b> (ou <b>Instalar app</b>).', 'Confirme o nome <b>Reedificar</b> e toque em <b>Adicionar</b>.'], android)}
+    ${bloco('iPhone ou iPad (Safari)', ['Abra o Chamados para Reedificar no <b>Safari</b>.', 'Toque no botão <b>Compartilhar</b> (quadrado com seta para cima).', 'Role e toque em <b>Adicionar à Tela de Início</b>.', 'Toque em <b>Adicionar</b>.'], ios)}
+    ${bloco('Computador (Chrome ou Edge)', ['Abra o Chamados para Reedificar no navegador.', 'Chrome: menu <b>⋮ → Transmitir, salvar e compartilhar → Criar atalho</b> e marque <b>Abrir como janela</b>. Edge: menu <b>… → Aplicativos → Instalar este site como um aplicativo</b>.', 'O Chamados para Reedificar passa a abrir em janela própria, com atalho na área de trabalho.'], !ios && !android)}
     ${window.PD_API ? '' : '<p class="notice">Se aparecer um aviso do Google no topo ("Este aplicativo foi criado por um usuário do Google Apps Script"), é normal: é como o Google identifica apps feitos no Apps Script.</p>'}
     <div class="actions"><button class="btn" data-act="fecharModal">Entendi</button></div>`, { tamanho: 'wide' });
 };

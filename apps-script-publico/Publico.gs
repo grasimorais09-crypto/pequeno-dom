@@ -28,7 +28,7 @@ function doGet(e) {
   t.dados = dados;
   t.erro = erro;
   return t.evaluate()
-    .setTitle(dados ? dados.titulo + ' · Reedificar' : 'Reedificar')
+    .setTitle(dados ? dados.titulo + ' · Chamados para Reedificar' : 'Chamados para Reedificar')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 

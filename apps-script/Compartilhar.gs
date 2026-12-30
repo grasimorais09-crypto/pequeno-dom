@@ -364,7 +364,7 @@ function escreverDocPasta_(body, pastaId) {
   capa('ESTUDOS BÍBLICOS', 11, OURO, true, false, 160);
   capa(String(p['Nome'] || 'Estudos'), 40, AZUL, true, false, 6);
   capa('Compilado dos estudos da pasta "' + String(p['Nome'] || '') + '"', 13, '#444444', false, true);
-  capa('Reedificar · ' + estudos.length + ' estudo(s) · atualizado em ' + Utilities.formatDate(new Date(), tz, "dd/MM/yyyy 'às' HH:mm"), 10, CINZA);
+  capa('Chamados para Reedificar · ' + estudos.length + ' estudo(s) · atualizado em ' + Utilities.formatDate(new Date(), tz, "dd/MM/yyyy 'às' HH:mm"), 10, CINZA);
   body.appendPageBreak();
   body.appendParagraph('Sumário').setHeading(DocumentApp.ParagraphHeading.HEADING1);
   estudos.forEach(function (e) { body.appendListItem(String(e['Título'] || 'Estudo').trim()).setGlyphType(DocumentApp.GlyphType.BULLET); });

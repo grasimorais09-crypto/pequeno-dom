@@ -16,7 +16,7 @@
  * abas/colunas; nada é apagado de verdade (lixeira com ExcluidoEm); colunas são lidas pelo nome.
  */
 
-const APP_NAME = 'Reedificar';
+const APP_NAME = 'Chamados para Reedificar';
 const APP_VERSION = '1.8';
 const SHEET_NAME = 'Reedificar - Dados'; // nome só na criação; depois a planilha é achada pelo ID (pode renomear à vontade)
 
@@ -143,9 +143,9 @@ function setupApp() {
     const props = PropertiesService.getScriptProperties();
     let codigo = props.getProperty('CODIGO_INSTALACAO');
     if (!codigo) { codigo = novoCodigo_(); props.setProperty('CODIGO_INSTALACAO', codigo); }
-    console.log('CÓDIGO DE INSTALAÇÃO DO REEDIFICAR: ' + codigo + '  (use na primeira tela do app para criar sua conta de administradora)');
+    console.log('CÓDIGO DE INSTALAÇÃO DO CHAMADOS PARA REEDIFICAR: ' + codigo + '  (use na primeira tela do app para criar sua conta de administradora)');
   } else {
-    console.log('Reedificar atualizado. Esquema da planilha: versão ' + SCHEMA_VERSION + '.');
+    console.log('Chamados para Reedificar atualizado. Esquema da planilha: versão ' + SCHEMA_VERSION + '.');
   }
   return { ok: true, schema: SCHEMA_VERSION };
 }
@@ -395,7 +395,7 @@ function contatoSite(d) {
       const r = rowObj_(t, t.values[i]);
       if (r['Perfil'] === 'Administradora' && r['Status'] !== 'Bloqueado' && r['Email']) emails.push(String(r['Email']));
     }
-    if (emails.length) MailApp.sendEmail({ to: emails.join(','), subject: 'Reedificar · nova mensagem do site: ' + assunto,
+    if (emails.length) MailApp.sendEmail({ to: emails.join(','), subject: 'Chamados para Reedificar · nova mensagem do site: ' + assunto,
       body: 'Nome: ' + nome + '\nContato: ' + contato + '\nAssunto: ' + assunto + '\n\n' + msg + '\n\n(As mensagens ficam na aba "contatos" da planilha de dados do ministério.)' });
   } catch (e) { console.warn('aviso de contato: ' + e.message); }
   return { ok: true };
