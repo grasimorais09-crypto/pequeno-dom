@@ -106,6 +106,16 @@
   .mv .card h3{font-size:22px;margin:10px 0 6px}
   .mv .card p{margin:0;color:var(--cinza)}
   .valores{margin-top:56px}
+  .pilares-tit{font-family:var(--serif);font-size:clamp(24px,3vw,32px);color:var(--marinho);margin:10px 0 0}
+  .vpilar{text-align:center;padding:30px 22px 26px;border-radius:18px;border:1px solid rgba(201,162,75,.45);background:linear-gradient(180deg,#fff,#FBF7EC);box-shadow:0 10px 30px rgba(8,6,83,.06);display:flex;flex-direction:column;align-items:center;gap:6px}
+  .vpilar .ic{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;background:var(--grad-marinho);color:#E9D08A;margin-bottom:8px}
+  .vpilar .ic svg{width:26px;height:26px}
+  .vpilar b{font-family:"Cinzel",var(--serif);font-size:22px;letter-spacing:1px;color:var(--marinho)}
+  .vpilar em{font-family:var(--serif);font-style:italic;text-transform:none;letter-spacing:0;font-weight:600;font-size:20px;color:var(--ouro-txt);margin-top:-4px}
+  .vpilar span{text-transform:none;letter-spacing:0;font-weight:400;line-height:1.55;font-size:14.5px;color:var(--cinza);margin-top:6px}
+  .vpilar small{font-size:11px;letter-spacing:2.5px;text-transform:uppercase;font-weight:700;color:var(--ouro-txt);margin-top:8px}
+  .pilares-base{text-align:center;font-family:var(--serif);font-style:italic;font-size:19px;color:var(--marinho);margin:26px auto 0;max-width:640px}
+
   .valor{display:flex;gap:16px;align-items:flex-start;padding:20px;border-radius:16px;border:1px solid var(--linha);background:#fff;transition:border-color .2s,box-shadow .2s}
   .valor:hover{border-color:rgba(201,162,75,.6);box-shadow:var(--sombra)}
   .valor b{display:block;font-family:var(--serif);font-size:20px;color:var(--marinho);line-height:1.2}
@@ -541,17 +551,14 @@
     </div>
 
     <div class="valores">
-      <div class="surge" style="text-align:center;margin-bottom:28px"><span class="eyebrow">Nossos valores</span></div>
-      <div class="grid g4">
-        <div class="valor surge"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5zM4 19.5A2 2 0 0 0 6 22h13"/></svg></div><div><b>Fidelidade à Palavra</b><span>Tudo o que ensinamos parte da Bíblia.</span></div></div>
-        <div class="valor surge"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M7 8h10"/></svg></div><div><b>Oração antes da obra</b><span>Cada passo começa em oração (Ne 1:4).</span></div></div>
-        <div class="valor surge"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="10" width="5" height="10"/><rect x="9.5" y="6" width="5" height="14"/><rect x="16" y="12" width="5" height="8"/></svg></div><div><b>Cada um no seu trecho</b><span>Todos têm lugar e responsabilidade (Ne 3).</span></div></div>
-        <div class="valor surge"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.3l7.8-7.8 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg></div><div><b>Acolhimento</b><span>Cada pessoa é cuidada pelo nome.</span></div></div>
-        <div class="valor surge"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></div><div><b>Excelência e organização</b><span>Planejamento, processos e prestação de contas.</span></div></div>
-        <div class="valor surge"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div><div><b>Integridade</b><span>Recursos e decisões tratados com clareza.</span></div></div>
-        <div class="valor surge"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22V12M12 12C12 7 8 4 3 4c0 5 4 8 9 8zM12 12c0-4 3-7 8-7 0 4-3 7-8 7z"/></svg></div><div><b>Multiplicação</b><span>Quem é formado forma outros.</span></div></div>
-        <div class="valor surge"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.9 6.2 6.8.7-5.1 4.6 1.5 6.7L12 16.8 5.9 20.2l1.5-6.7L2.3 8.9l6.8-.7z"/></svg></div><div><b>Para a glória de Deus</b><span>Tudo o que fazemos é para Ele.</span></div></div>
+      <div class="surge" style="text-align:center;margin-bottom:28px"><span class="eyebrow">Nossos valores</span><h3 class="pilares-tit">Os pilares que sustentam a obra</h3></div>
+      <div class="grid g4 pilares">
+        <div class="vpilar surge"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V9M7 13l5-5 5 5"/><path d="M4 21h16"/></svg></div><b>Coragem</b><em>para começar</em><span>Levantar-se e dar o primeiro passo, mesmo diante dos muros caídos.</span><small>Neemias 2:18</small></div>
+        <div class="vpilar surge"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="12" width="5" height="8"/><rect x="9.5" y="8" width="5" height="12"/><rect x="16" y="4" width="5" height="16"/></svg></div><b>Sabedoria</b><em>para organizar</em><span>Planejar, distribuir as tarefas e dar a cada um o seu trecho do muro.</span><small>Neemias 3</small></div>
+        <div class="vpilar surge"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div><b>Firmeza</b><em>para corrigir</em><span>Tratar o que está errado com verdade e justiça, sem abandonar a obra.</span><small>Neemias 5</small></div>
+        <div class="vpilar surge"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></div><b>Discernimento</b><em>para permanecer</em><span>Perceber as distrações e as armadilhas e seguir firme até concluir.</span><small>Neemias 6</small></div>
       </div>
+      <p class="pilares-base surge">Tudo firmado na Palavra, começado em oração e feito para a glória de Deus.</p>
     </div>
   </div>
 </section>
