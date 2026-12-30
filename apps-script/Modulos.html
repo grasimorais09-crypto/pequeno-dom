@@ -2022,4 +2022,50 @@ function dialogoKitPreco(k, d) {
     const r = await tentar('excluirKitPreco', k.id); if (r) { closeModal(); toast('Kit excluído.'); recarregarPrecificacao(); }
   };
 }
+
+/* ============================== CONTATOS DO SITE ============================== */
+const ST_CONT = { 'Nova': 'st-aguarda', 'Em atendimento': 'st-andamento', 'Atendido': 'st-ok', 'Arquivado': '' };
+async function atualizarBadgeContatos(lista) {
+  if (!souAdmin()) return;
+  try { const l = lista || await api('listarContatosSite'); const n = l.filter(c => c.status === 'Nova').length; const b = $('#badgeCont'); if (b) { b.textContent = n; b.classList.toggle('hide', !n); } } catch (e) { /* silencioso */ }
+}
+PAGES.contatos = async (p, tok) => {
+  if (!souAdmin()) { $('#content').innerHTML = '<div class="panel"><div class="empty">Os contatos do site são só da administradora.</div></div>'; return; }
+  let l;
+  try { l = await api('listarContatosSite'); }
+  catch (e) {
+    if (!/desconhecida/i.test(msgErro(e))) throw e;
+    if (vivo(tok)) $('#content').innerHTML = '<div class="panel"><div class="empty">Falta atualizar o Apps Script: cole os arquivos novos e crie uma nova versão em Implantar → Gerenciar implantações.</div></div>';
+    return;
+  }
+  if (!vivo(tok)) return;
+  atualizarBadgeContatos(l);
+  const filtro = p.filtro || 'abertos';
+  const abertos = c => c.status === 'Nova' || c.status === 'Em atendimento';
+  const vis = l.filter(c => filtro === 'todos' ? true : filtro === 'abertos' ? abertos(c) : c.status === filtro);
+  const cont = k => k === 'todos' ? l.length : k === 'abertos' ? l.filter(abertos).length : l.filter(c => c.status === k).length;
+  const linkContato = v => /@/.test(v) ? `<a href="mailto:${esc(v)}">${esc(v)}</a>` : `<a href="https://wa.me/55${esc(v.replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, ''))}" target="_blank" rel="noopener">${esc(v)} · WhatsApp</a>`;
+  const card = c => `<div class="panel ct-card ${c.status === 'Nova' ? 'ct-nova' : ''}" data-id="${esc(c.id)}">
+      <div class="btnrow" style="gap:8px;align-items:flex-start"><div class="grow"><b style="font-size:17px">${esc(c.nome)}</b><div class="small">${linkContato(c.contato)}</div></div>
+        <span class="chip ${ST_CONT[c.status] || ''}">${esc(c.status)}</span></div>
+      <div class="muted small" style="margin:6px 0">${esc(c.assunto)} · ${c.criadoEm ? fmtData(c.criadoEm) : ''}</div>
+      <p class="ct-msg">${esc(c.mensagem)}</p>
+      <div class="formgrid" style="margin-top:10px">
+        <div class="field"><label>Situação</label><select class="ctSt">${Object.keys(ST_CONT).map(x => `<option ${x === c.status ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
+        <div class="field"><label>Quem está atendendo</label><input class="ctResp" maxlength="120" value="${esc(c.responsavel)}" placeholder="Nome de quem vai responder"></div>
+        <div class="field full"><label>Anotações do atendimento</label><textarea class="ctNotas" rows="2" placeholder="O que foi conversado, próximos passos...">${esc(c.notas)}</textarea></div>
+      </div>
+      <div class="btnrow" style="margin-top:10px"><span class="muted small grow">${c.atendidoEm ? 'Atendido em ' + fmtData(c.atendidoEm) : ''}</span><button class="btn sm ctSalvar">Salvar</button></div></div>`;
+  $('#content').innerHTML = `<div class="panel" style="margin-bottom:14px"><p class="muted" style="margin:0 0 10px">Mensagens enviadas pelo formulário do site. Escolha quem vai atender, anote a conversa e marque como atendido.</p>
+      <div class="btnrow" style="gap:6px;flex-wrap:wrap">${[['abertos', 'Para atender'], ['Nova', 'Novas'], ['Em atendimento', 'Em atendimento'], ['Atendido', 'Atendidas'], ['Arquivado', 'Arquivadas'], ['todos', 'Todas']].map(([k, r]) =>
+        `<button class="btn sm ${filtro === k ? '' : 'sec'}" data-act="nav" data-page="contatos" data-params='${esc(JSON.stringify({ filtro: k }))}'>${r} (${cont(k)})</button>`).join('')}</div></div>
+    ${vis.length ? `<div class="grid g2">${vis.map(card).join('')}</div>` : '<div class="panel"><div class="empty">Nenhuma mensagem aqui.</div></div>'}`;
+  $$('.ct-card').forEach(el => {
+    const b = el.querySelector('.ctSalvar');
+    b.onclick = async () => {
+      const r = await ocupado(b, tentar('atualizarContatoSite', { id: el.dataset.id, status: el.querySelector('.ctSt').value, responsavel: el.querySelector('.ctResp').value, notas: el.querySelector('.ctNotas').value }), 'Salvando...');
+      if (r) { toast('Atendimento salvo.'); go('contatos', { filtro }); }
+    };
+  });
+};
 </script>

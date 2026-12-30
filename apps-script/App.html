@@ -63,9 +63,9 @@ document.addEventListener('click', ev => {
 /* ---------------------------- navegação --------------------------- */
 const PAGES = {};
 const TITULOS = { inicio: '', agenda: 'Minha agenda', biblia: 'Bíblia', diario: 'Meu Diário', estudos: 'Estudos Bíblicos',
-  biblioteca: 'Biblioteca', profetas: 'Os Profetas', mapa: 'Mapa Bíblico', mapas: 'Mapas Mentais', escritos: 'Meus Escritos', testemunhos: 'Testemunhos', assistente: 'Assistente IA', busca: 'Buscar', config: 'Configurações', formacao: 'Formação', precificacao: 'Precificação dos kits' };
+  biblioteca: 'Biblioteca', profetas: 'Os Profetas', mapa: 'Mapa Bíblico', mapas: 'Mapas Mentais', escritos: 'Meus Escritos', testemunhos: 'Testemunhos', assistente: 'Assistente IA', busca: 'Buscar', config: 'Configurações', formacao: 'Formação', precificacao: 'Precificação dos kits', contatos: 'Contatos do site' };
 const EYEBROWS = { inicio: 'Seu espaço de fé', biblia: 'Palavra', estudos: 'Palavra', profetas: 'Palavra', mapa: 'Palavra', mapas: 'Palavra', diario: 'Minha caminhada', testemunhos: 'Minha caminhada',
-  escritos: 'Minha caminhada', biblioteca: 'Minha caminhada', agenda: 'Organização', formacao: 'Ministério', precificacao: 'Ministério', assistente: 'Ferramentas', busca: 'Ferramentas', config: 'Ferramentas' };
+  escritos: 'Minha caminhada', biblioteca: 'Minha caminhada', agenda: 'Organização', formacao: 'Ministério', precificacao: 'Ministério', contatos: 'Ministério', assistente: 'Ferramentas', busca: 'Ferramentas', config: 'Ferramentas' };
 
 async function go(page, params) {
   if (S.dirty && !(await confirmar('Há alterações que ainda não foram salvas. Deseja sair mesmo assim?', { titulo: 'Sair sem salvar?', sim: 'Sair sem salvar' }))) return;
@@ -1262,6 +1262,7 @@ function entrarNoApp() {
   go('inicio');
   atualizarBadgeIA();
   atualizarBadgeFormacao();
+  atualizarBadgeContatos();
 }
 
 function desenharUsuario() {

@@ -17,14 +17,14 @@
  */
 
 const APP_NAME = 'Chamados para Reedificar';
-const APP_VERSION = '1.9';
+const APP_VERSION = '1.10';
 const SHEET_NAME = 'Reedificar - Dados'; // nome só na criação; depois a planilha é achada pelo ID (pode renomear à vontade)
 
 // Planilha de dados oficial.
 const DATABASE_ID_FIXO = '1gEX3AHaZSkn-leSSWcVpW_WoXKjzA7I1RmgUE4BCG0k';
 
 // Aumente sempre que TABS ganhar abas ou colunas.
-const SCHEMA_VERSION = 9;
+const SCHEMA_VERSION = 10;
 
 // Colunas novas são sempre acrescentadas AO FINAL de cada aba existente.
 const TABS = {
@@ -51,7 +51,7 @@ const TABS = {
   etapas: ['ID','TrilhaId','Ordem','Título','Conteúdo','Referências','Perguntas','EstudoId','CriadoEm','AtualizadoEm','ExcluidoEm','CriadoPor','AtualizadoPor'],
   inscricoes: ['ID','TrilhaId','UsuarioId','Nome','Turma','Status','InscritoEm','ConcluidaEm','Mentoria','CertificadoCodigo','CertificadoEm','CriadoEm','AtualizadoEm','ExcluidoEm','Nota','Apto','Tentativas','AvaliadoEm','HistoricoProvas','VistoAdmin'],
   progresso: ['ID','InscricaoId','EtapaId','UsuarioId','Respostas','ConcluidaEm','AtualizadoEm'],
-  contatos: ['ID','Nome','Contato','Assunto','Mensagem','Status','CriadoEm'],
+  contatos: ['ID','Nome','Contato','Assunto','Mensagem','Status','CriadoEm','Responsavel','Notas','AtualizadoEm','AtendidoEm'],
   novidades: ['ID','Nome','Contato','Interesses','Origem','CriadoEm','AtualizadoEm'],
   preco_itens: ['ID','Nome','Categoria','CustoUnitario','Fornecedor','CotadoEm','Observacoes','CriadoEm','AtualizadoEm','ExcluidoEm','CriadoPor','AtualizadoPor'],
   preco_kits: ['ID','Nome','Subtitulo','PrecoVenda','MargemAlvo','Ordem','Situacao','Composicao','Despesas','Observacoes','CriadoEm','AtualizadoEm','ExcluidoEm','CriadoPor','AtualizadoPor'],
@@ -370,6 +370,51 @@ function deleteAgendaEvent(id) {
  * "contatos" e avisa a administradora por e-mail. Tem campo-armadilha contra robôs
  * e limite de mensagens por hora.
  */
+const STATUS_CONTATO_ = ['Nova', 'Em atendimento', 'Atendido', 'Arquivado'];
+
+/** Mensagens do formulário do site, para a administradora acompanhar e atender. */
+function listarContatosSite() {
+  exigirSessao_();
+  const t = readTable_(sheet_('contatos'));
+  const out = [];
+  for (let i = 1; i < t.values.length; i++) {
+    const r = rowObj_(t, t.values[i]);
+    if (!r['ID']) continue;
+    const quando = function (v) { return v instanceof Date ? v.toISOString() : String(v || ''); };
+    out.push({ id: String(r['ID']), nome: String(r['Nome'] || ''), contato: String(r['Contato'] || ''), assunto: String(r['Assunto'] || ''),
+      mensagem: String(r['Mensagem'] || ''), status: STATUS_CONTATO_.indexOf(r['Status']) >= 0 ? r['Status'] : 'Nova',
+      responsavel: String(r['Responsavel'] || ''), notas: String(r['Notas'] || ''), criadoEm: quando(r['CriadoEm']), atendidoEm: quando(r['AtendidoEm']) });
+  }
+  out.sort(function (a, b) { return b.criadoEm.localeCompare(a.criadoEm); });
+  return out;
+}
+
+function atualizarContatoSite(d) {
+  exigirSessao_();
+  d = d || {};
+  if (d.status !== undefined && STATUS_CONTATO_.indexOf(d.status) === -1) throw new Error('Situação inválida.');
+  return withLock_(function () {
+    const sh = sheet_('contatos'); const t = readTable_(sh);
+    const ci = t.headers.indexOf('ID');
+    for (let i = 1; i < t.values.length; i++) {
+      if (String(t.values[i][ci]) !== String(d.id)) continue;
+      const r = rowObj_(t, t.values[i]);
+      const mud = { AtualizadoEm: new Date() };
+      if (d.status !== undefined) { mud.Status = d.status; if (d.status === 'Atendido' && !r['AtendidoEm']) mud.AtendidoEm = new Date(); }
+      if (d.responsavel !== undefined) mud.Responsavel = String(d.responsavel).trim().slice(0, 120);
+      if (d.notas !== undefined) mud.Notas = String(d.notas).slice(0, 3000);
+      // grava só as células que mudaram: reescrever a linha inteira poderia transformar em fórmula um texto que começa com "="
+      Object.keys(mud).forEach(function (k) {
+        const c = t.headers.indexOf(k); if (c < 0) return;
+        let v = mud[k]; if (typeof v === 'string' && /^[=+\-@]/.test(v)) v = "'" + v;
+        sh.getRange(i + 1, c + 1).setValue(v);
+      });
+      return { ok: true };
+    }
+    throw new Error('Mensagem não encontrada.');
+  });
+}
+
 function contatoSite(d) {
   d = d || {};
   if (String(d.site || '')) return { ok: true }; // armadilha: robôs preenchem o campo escondido
@@ -398,7 +443,7 @@ function contatoSite(d) {
       if (r['Perfil'] === 'Administradora' && r['Status'] !== 'Bloqueado' && r['Email']) emails.push(String(r['Email']));
     }
     if (emails.length) MailApp.sendEmail({ to: emails.join(','), subject: 'Chamados para Reedificar · nova mensagem do site: ' + assunto,
-      body: 'Nome: ' + nome + '\nContato: ' + contato + '\nAssunto: ' + assunto + '\n\n' + msg + '\n\n(As mensagens ficam na aba "contatos" da planilha de dados do ministério.)' });
+      body: 'Nome: ' + nome + '\nContato: ' + contato + '\nAssunto: ' + assunto + '\n\n' + msg + '\n\n(Para responder e acompanhar, abra o aplicativo em Ministério › Contatos do site.)' });
   } catch (e) { console.warn('aviso de contato: ' + e.message); }
   return { ok: true };
 }

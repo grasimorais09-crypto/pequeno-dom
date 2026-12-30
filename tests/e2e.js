@@ -397,6 +397,11 @@ const calls = [];
   await pg.fill('#pkMargem','45'); await pg.locator('#pkMargem').dispatchEvent('input'); await wait(300); await shot('56_precificacao_kit');
   step('prévia: '+(await txt('#pkPrevia')).replace(/\s+/g,' '));
   await click('#pkSalvar'); await wait(1200); step('kits: '+(await pg.$$('.pc-kit')).length);
+  // contatos do site
+  W.ctx.contatoSite({nome:'Maria Souza',contato:'(19) 99999-0000',assunto:'Quero fazer parte do ministério',mensagem:'Vi o site e quero servir com vocês.'});
+  await pg.evaluate(()=>go('contatos')); await wait(900); await shot('57_contatos');
+  await pg.fill('.ctResp','Grasiele'); await pg.selectOption('.ctSt','Em atendimento'); await click('.ctSalvar'); await wait(1000);
+  step('contatos abertos: '+(await pg.$$('.ct-card')).length+' · '+(await txt('.ct-card .chip')));
   const naoChamadas = Object.keys(W.ctx).length;
   console.log('\nchamadas ao servidor:', calls.length, '| funções distintas:', new Set(calls).size);
   console.log('ERROS:', errs.length ? errs : 'nenhum');
