@@ -1882,8 +1882,17 @@ function calcKitLocal(preco, margemAlvo, comp, desp) {
 const classeMargem = m => m < 0 ? 'neg' : m < 30 ? 'baixa' : 'boa';
 
 PAGES.precificacao = async (p, tok) => {
-  if (!souAdmin()) { $('#content').innerHTML = '<div class="panel"><div class="empty">A precificação é só da administradora.</div></div>'; return; }
-  const d = await api('obterPrecificacao');
+  if (!souAdmin()) { $('#content').innerHTML = `<div class="panel"><div class="empty">A precificação é só da administradora. Seu perfil neste acesso: ${esc((S.boot && S.boot.usuario && S.boot.usuario.perfil) || 'não identificado')}.</div></div>`; return; }
+  let d;
+  try { d = await api('obterPrecificacao'); }
+  catch (e) {
+    if (!/desconhecida/i.test(msgErro(e))) throw e;
+    if (vivo(tok)) $('#content').innerHTML = `<div class="panel" style="max-width:720px"><div class="panelhead"><h3>Falta atualizar o Apps Script</h3></div>
+      <p class="muted">A tela da Precificação já chegou, mas a parte do Google (Apps Script) ainda está na versão antiga e não conhece esta função.</p>
+      <p class="muted">Cole os arquivos novos no Apps Script (inclusive o arquivo novo <b>Precificacao</b>) e depois vá em <b>Implantar → Gerenciar implantações → editar → Nova versão</b>. Sem a nova versão, o link continua rodando o código antigo.</p>
+      <p class="muted small">Versão do servidor agora: ${esc((S.boot && S.boot.version) || '?')} · esperada: 1.9</p></div>`;
+    return;
+  }
   if (!vivo(tok)) return;
   renderPrecificacao(d);
 };
