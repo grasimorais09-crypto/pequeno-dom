@@ -1,6 +1,6 @@
 const assert=require('assert'); const {makeWorld}=require('./gas_mock'); const fs=require('fs');
 const W=makeWorld({}); const D=require('path').join(__dirname,'../apps-script/')+'/';
-W.load(['Code.gs','Db.gs','Biblia.gs','IA.gs','Compartilhar.gs','Backup.gs','Comentarios.gs','Seguranca.gs','Formacao.gs'].map(f=>D+f));
+W.load(['Code.gs','Db.gs','Biblia.gs','IA.gs','Compartilhar.gs','Backup.gs','Comentarios.gs','Seguranca.gs','Formacao.gs','Precificacao.gs'].map(f=>D+f));
 const C=W.ctx; const ok=m=>console.log('  ✓ '+m);
 // 0) antes de configurar
 C.setupApp(); assert.equal(C.situacaoAcesso().configurado,false);
@@ -15,7 +15,7 @@ ok('instalação exige o código do editor e só funciona uma vez');
 
 // 1) TODA função pública sem sessão é recusada
 const livres=new Set(['contatoSite','inscreverNovidades','doGet','doPost','include','setupApp','rpc','situacaoAcesso','configurarAdministradora','entrar','primeiroAcesso','sair','backupAutomatico','atualizarIndiceAutomatico']);
-const src=['Code.gs','Db.gs','Biblia.gs','IA.gs','Compartilhar.gs','Backup.gs','Comentarios.gs','Seguranca.gs','Formacao.gs'].map(f=>fs.readFileSync(D+f,'utf8')).join('\n');
+const src=['Code.gs','Db.gs','Biblia.gs','IA.gs','Compartilhar.gs','Backup.gs','Comentarios.gs','Seguranca.gs','Formacao.gs','Precificacao.gs'].map(f=>fs.readFileSync(D+f,'utf8')).join('\n');
 const publicas=[...src.matchAll(/^function ([A-Za-z][A-Za-z0-9]*)\(/gm)].map(m=>m[1]).filter(n=>!n.endsWith('_'));
 let testadas=0;
 for(const fn of publicas){ if(livres.has(fn)) continue; testadas++;
@@ -72,7 +72,7 @@ R(adm.token,'enviarCodigoPorEmail',conv.id,'ABC'); assert.equal(W.mails[W.mails.
 const reg=R(ana.token,'salvarRegistro','diario',{'Conteúdo':'Oração da Ana'}).registro; assert.equal(reg.CriadoPor,'Ana');
 const est=R(ana.token,'salvarRegistro','estudos',{'Título':'Estudo da Ana'}).registro;
 assert.equal(R(adm.token,'listarRegistros','estudos',{}).total,1,'estudos são do ministério (compartilhados)');
-for(const fn of ['getConfiguracoes','salvarConfiguracoes','listarUsuarios','salvarUsuario','fazerBackup','restaurarBackup','salvarChaveGemini','importarBibliaLivre','revogarCompartilhamento','setupApp','getAgenda','saveAgendaEvent','salvarTrilha','listarTrilhas','inscreverPessoas','emitirCertificado','respostasDaInscricao','atualizarIndiceSemantico'])
+for(const fn of ['getConfiguracoes','salvarConfiguracoes','listarUsuarios','salvarUsuario','fazerBackup','restaurarBackup','salvarChaveGemini','importarBibliaLivre','revogarCompartilhamento','setupApp','getAgenda','saveAgendaEvent','salvarTrilha','listarTrilhas','inscreverPessoas','emitirCertificado','respostasDaInscricao','atualizarIndiceSemantico','obterPrecificacao','salvarItemPreco','salvarKitPreco','criarPrecificacaoInicial'])
   assert.throws(()=>R(ana.token,fn,{}),/Somente a administradora/,fn);
 assert.equal(R(ana.token,'getBootstrap').usuario.nome,'Ana');
 R(ana.token,'salvarMeuPerfil',{Tema:'escuro'}); assert.equal(R(ana.token,'getBootstrap').tema,'escuro');
@@ -151,6 +151,22 @@ assert(tnd.avaliacao.every(q=>q.opcoes[q.correta]));
 assert.equal(tnd.avaliacao[1].opcoes[tnd.avaliacao[1].correta],'Chorou, jejuou e orou por dias');
 assert.throws(()=>R(adm.token,'criarTrilhaNeemias'),/já existe/); assert.throws(()=>R(ana.token,'criarTrilhaNeemias'),/Somente a administradora/);
 ok('formação: trilhas só pela admin; cada aluno vê e responde só a sua; avaliação corrigida no servidor; nota mínima; selo automático; admin vê tudo');
+
+// 4d) precificação: só a admin; cálculo no servidor
+assert.throws(()=>R(ana.token,'obterPrecificacao'),/Somente a administradora/);
+const pi=R(adm.token,'criarPrecificacaoInicial'); assert.equal(pi.itens.length,11); assert.equal(pi.kits.length,3);
+assert.deepEqual(pi.kits.map(k=>k.preco),[99.9,219.9,369.9]); assert.equal(pi.kits[2].composicao.length,10); assert.equal(pi.kits[0].itensSemCusto,4);
+assert.throws(()=>R(adm.token,'criarPrecificacaoInicial'),/já tem itens/);
+const cad=pi.itens.find(i=>i.nome.startsWith('Caderno')); R(adm.token,'salvarItemPreco',{ID:cad.id,CustoUnitario:'12,50'});
+const essen=pi.kits[0]; const caneta=pi.itens.find(i=>i.nome.startsWith('Caneta'));
+const k1=R(adm.token,'salvarKitPreco',{ID:essen.id,PrecoVenda:100,MargemAlvo:40,Composicao:[{itemId:cad.id,qtd:2},{itemId:caneta.id,qtd:1}],Despesas:[{nome:'Embalagem',valor:5,taxa:0},{nome:'Cartão',valor:0,taxa:5}]});
+assert.equal(k1.custoProdutos,25); assert.equal(k1.despesasFixas,5); assert.equal(k1.taxas,5); assert.equal(k1.custoTotal,35); assert.equal(k1.resultado,65); assert.equal(k1.margem,65);
+assert.equal(k1.precoSugerido,54.9,'(25+5)/(1-0,05-0,40)=54,55 → 54,90'); assert.equal(k1.itensSemCusto,1);
+assert.match(String((()=>{try{R(adm.token,'excluirItemPreco',cad.id)}catch(e){return e.message}})()),/Kit Essencial/);
+assert.throws(()=>R(adm.token,'salvarKitPreco',{ID:essen.id,MargemAlvo:120}),/entre 0% e 99%/);
+assert.throws(()=>R(adm.token,'salvarItemPreco',{Nome:'x',CustoUnitario:-1}),/negativo/);
+assert.throws(()=>R(ana.token,'salvarItemPreco',{Nome:'x'}),/Somente a administradora/);
+ok('precificação: só a admin; itens, kits, despesas e taxas; custo, margem e preço sugerido calculados no servidor');
 
 // 5) bloqueio e tentativas
 R(adm.token,'salvarUsuario',{ID:ana.usuario.id,Status:'Bloqueado'});

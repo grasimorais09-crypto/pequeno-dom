@@ -17,14 +17,14 @@
  */
 
 const APP_NAME = 'Chamados para Reedificar';
-const APP_VERSION = '1.8';
+const APP_VERSION = '1.9';
 const SHEET_NAME = 'Reedificar - Dados'; // nome só na criação; depois a planilha é achada pelo ID (pode renomear à vontade)
 
 // Planilha de dados oficial.
 const DATABASE_ID_FIXO = '1gEX3AHaZSkn-leSSWcVpW_WoXKjzA7I1RmgUE4BCG0k';
 
 // Aumente sempre que TABS ganhar abas ou colunas.
-const SCHEMA_VERSION = 8;
+const SCHEMA_VERSION = 9;
 
 // Colunas novas são sempre acrescentadas AO FINAL de cada aba existente.
 const TABS = {
@@ -53,6 +53,8 @@ const TABS = {
   progresso: ['ID','InscricaoId','EtapaId','UsuarioId','Respostas','ConcluidaEm','AtualizadoEm'],
   contatos: ['ID','Nome','Contato','Assunto','Mensagem','Status','CriadoEm'],
   novidades: ['ID','Nome','Contato','Interesses','Origem','CriadoEm','AtualizadoEm'],
+  preco_itens: ['ID','Nome','Categoria','CustoUnitario','Fornecedor','CotadoEm','Observacoes','CriadoEm','AtualizadoEm','ExcluidoEm','CriadoPor','AtualizadoPor'],
+  preco_kits: ['ID','Nome','Subtitulo','PrecoVenda','MargemAlvo','Ordem','Situacao','Composicao','Despesas','Observacoes','CriadoEm','AtualizadoEm','ExcluidoEm','CriadoPor','AtualizadoPor'],
   usuarios: ['ID','Nome','Email','Perfil','Status','SenhaHash','Salt','CodigoHash','CodigoExpira','Tentativas','BloqueadoAte','UltimoAcesso','Tema','CriadoEm','AtualizadoEm'],
   configuracoes: ['Chave','Valor']
 };

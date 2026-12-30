@@ -1,7 +1,7 @@
 const assert = require('assert');
 const { makeWorld, comoAdmin } = require('./gas_mock');
 const D = require('path').join(__dirname,'../apps-script/')+'/';
-const FILES = ['Code.gs','Db.gs','Biblia.gs','IA.gs','Compartilhar.gs','Backup.gs','Comentarios.gs','Seguranca.gs','Formacao.gs'].map(f=>D+f);
+const FILES = ['Code.gs','Db.gs','Biblia.gs','IA.gs','Compartilhar.gs','Backup.gs','Comentarios.gs','Seguranca.gs','Formacao.gs','Precificacao.gs'].map(f=>D+f);
 
 // --- respostas falsas das APIs ---
 const capHtml = (code,cap,n)=>'<div class="p">'+Array.from({length:n},(_,i)=>`<span class="verse v${i+1}" data-usfm="${code}.${cap}.${i+1}"><span class="label">${i+1}</span><span class="content">Texto NVI ${code} ${cap}:${i+1} sobre ${i%2?'fé e medo':'amor de Deus'}.</span></span>`).join('')+'</div>';
@@ -29,7 +29,7 @@ const { G } = comoAdmin(W);
 const ok = (m)=>console.log('  ✓ '+m);
 
 // 1. setup
-const s = G.setupApp(); assert.equal(s.schema,8);
+const s = G.setupApp(); assert.equal(s.schema,9);
 assert(G.db_().getSheetByName('vinculos') && G.db_().getSheetByName('ia_sugestoes'));
 ok('setup cria as abas');
 

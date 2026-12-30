@@ -1862,4 +1862,155 @@ async function paginaCertificado(inscricaoId, p, tok) {
   ajustarCertificado();
   if ($('#certPdf')) $('#certPdf').onclick = () => imprimirCertificado(c);
 }
+
+/* ============================== PRECIFICAÇÃO ============================== */
+const brl = v => v == null || v === '' || isNaN(v) ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const numBR = v => { let s = String(v == null ? '' : v).replace(/R\$|\s/g, ''); if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); const n = Number(s); return isFinite(n) ? n : 0; };
+const fmtNum = v => v ? String(v).replace('.', ',') : '';
+const fmtDin = v => v ? Number(v).toFixed(2).replace('.', ',') : '';
+const pct = v => (Math.round(v * 10) / 10).toLocaleString('pt-BR') + '%';
+
+/** Mesmo cálculo do servidor, para a prévia ao editar um kit. */
+function calcKitLocal(preco, margemAlvo, comp, desp) {
+  const custoProdutos = comp.reduce((s, c) => s + c.custo * c.qtd, 0);
+  const fixas = desp.reduce((s, d) => s + d.valor, 0), taxaPct = desp.reduce((s, d) => s + d.taxa, 0);
+  const taxas = preco * taxaPct / 100, custoTotal = custoProdutos + fixas + taxas, resultado = preco - custoTotal;
+  const den = 1 - (taxaPct + margemAlvo) / 100, bruto = den > 0 ? (custoProdutos + fixas) / den : null;
+  return { custoProdutos, fixas, taxaPct, taxas, custoTotal, resultado, margem: preco > 0 ? resultado / preco * 100 : 0,
+    sugerido: bruto == null ? null : bruto <= 0 ? 0 : Math.ceil(bruto + 0.1) - 0.1 };
+}
+const classeMargem = m => m < 0 ? 'neg' : m < 30 ? 'baixa' : 'boa';
+
+PAGES.precificacao = async (p, tok) => {
+  if (!souAdmin()) { $('#content').innerHTML = '<div class="panel"><div class="empty">A precificação é só da administradora.</div></div>'; return; }
+  const d = await api('obterPrecificacao');
+  if (!vivo(tok)) return;
+  renderPrecificacao(d);
+};
+async function recarregarPrecificacao() { const d = await api('obterPrecificacao'); if (S.page === 'precificacao') renderPrecificacao(d); }
+
+function renderPrecificacao(d) {
+  if (!d.itens.length && !d.kits.length) {
+    $('#content').innerHTML = `<div class="panel" style="max-width:760px"><div class="panelhead"><h3>Precificação dos kits</h3></div>
+      <p class="muted">Aqui você controla o custo de cada item, o preço de venda de cada kit e quanto sobra para o ministério, sem precisar da planilha.</p>
+      <p class="muted">Posso montar tudo a partir da planilha <b>Precificação dos kits</b>: os 11 itens (com custo zerado para você preencher) e os 3 kits com os preços do site (R$ 99,90, R$ 219,90 e R$ 369,90).</p>
+      <div class="btnrow" style="margin-top:12px"><button class="btn ouro" data-act="${act('precIni', async el => {
+        const r = await ocupado(el, tentar('criarPrecificacaoInicial'), 'Montando...'); if (r) { toast('Precificação montada. Agora preencha o custo de cada item.'); renderPrecificacao(r); }
+      })}">Montar a partir da planilha</button><button class="btn sec" data-act="${act('precItem0', () => dialogoItemPreco(null, d))}">＋ Começar do zero</button></div></div>`;
+    return;
+  }
+  const semCusto = d.itens.filter(i => !i.custo).length;
+  const linhaCalc = (rot, val, cls) => `<div class="pc-linha ${cls || ''}"><span>${rot}</span><b>${val}</b></div>`;
+  const cardKit = k => `<div class="panel pc-kit ${k.situacao !== 'Ativo' ? 'pc-inativo' : ''}">
+      <div class="btnrow" style="gap:6px"><span class="eyebrow">${esc(k.subtitulo || 'Kit')}</span><span style="flex:1"></span>${k.situacao !== 'Ativo' ? `<span class="chip">${esc(k.situacao)}</span>` : ''}</div>
+      <h3 class="serif" style="margin:4px 0 2px;font-size:24px">${esc(k.nome)}</h3>
+      <div class="pc-preco">${brl(k.preco)}</div>
+      ${linhaCalc('Custo dos produtos', brl(k.custoProdutos))}
+      ${linhaCalc('Despesas extras', brl(k.despesasFixas))}
+      ${k.taxaPct ? linhaCalc(`Taxas sobre a venda (${pct(k.taxaPct)})`, brl(k.taxas)) : ''}
+      ${linhaCalc('Custo total', brl(k.custoTotal), 'tot')}
+      ${linhaCalc('Sobra por kit', brl(k.resultado), 'res ' + classeMargem(k.margem))}
+      <div class="pc-margem ${classeMargem(k.margem)}">Margem ${pct(k.margem)}</div>
+      <p class="muted small" style="margin:10px 0 0">Para ter <b>${pct(k.margemAlvo)}</b> de margem: <b class="txt-ouro">${k.precoSugerido == null ? 'taxas altas demais' : brl(k.precoSugerido)}</b></p>
+      ${k.itensSemCusto ? `<p class="pc-aviso">⚠ ${k.itensSemCusto} item(ns) ainda sem custo: o cálculo está incompleto.</p>` : ''}
+      <div class="btnrow" style="margin-top:12px"><button class="btn sm sec" data-act="${act('precKit' + k.id, () => dialogoKitPreco(k, d))}">Editar kit</button></div></div>`;
+  const linhaItem = i => `<tr>
+      <td><b>${esc(i.nome)}</b>${i.observacoes ? `<div class="muted small">${esc(i.observacoes)}</div>` : ''}</td>
+      <td><input class="pc-custo" data-id="${esc(i.id)}" inputmode="decimal" value="${esc(fmtDin(i.custo))}" placeholder="0,00" aria-label="Custo de ${esc(i.nome)}"></td>
+      <td>${esc(i.fornecedor) || '<span class="muted">—</span>'}${i.cotadoEm ? `<div class="muted small">cotado em ${fmtDia(i.cotadoEm)}</div>` : ''}</td>
+      <td>${i.kits.length ? i.kits.map(n => `<span class="chip">${esc(n)}</span>`).join('') : '<span class="muted small">em nenhum kit</span>'}</td>
+      <td style="white-space:nowrap"><button class="btn sm ghost" data-act="${act('precEd' + i.id, () => dialogoItemPreco(i, d))}">Editar</button></td></tr>`;
+  $('#content').innerHTML = `
+    <div class="panel" style="margin-bottom:16px"><div class="panelhead"><h3>Kits</h3><button class="btn sm" data-act="${act('precNovoKit', () => dialogoKitPreco(null, d))}">＋ Novo kit</button></div>
+      <p class="muted small" style="margin-top:-4px">Custos, sobra e margem de cada kit, calculados com os custos dos itens abaixo. Sobra = preço de venda − custo total. Margem = sobra ÷ preço de venda. Não inclui custos fixos do mês.</p>
+      ${semCusto ? `<p class="pc-aviso" style="margin:0 0 12px">⚠ ${semCusto} item(ns) ainda estão com custo R$ 0,00. Preencha com as cotações reais dos fornecedores.</p>` : ''}
+      ${d.kits.length ? `<div class="grid g3">${d.kits.map(cardKit).join('')}</div>` : '<div class="empty">Nenhum kit ainda.</div>'}</div>
+    <div class="panel"><div class="panelhead"><h3>Itens e custos</h3><button class="btn sm" data-act="${act('precNovoItem', () => dialogoItemPreco(null, d))}">＋ Novo item</button></div>
+      <p class="muted small" style="margin-top:-4px">Digite o custo unitário de cada produto. Cada item aparece uma vez só, e o custo vale para todos os kits em que ele entra.</p>
+      <div class="pc-tabela-wrap"><table class="pc-tabela"><thead><tr><th>Item</th><th>Custo unitário (R$)</th><th>Fornecedor</th><th>Usado em</th><th></th></tr></thead>
+      <tbody>${d.itens.map(linhaItem).join('') || '<tr><td colspan="5"><div class="empty">Nenhum item.</div></td></tr>'}</tbody></table></div></div>`;
+  $$('.pc-custo').forEach(inp => inp.addEventListener('change', async () => {
+    const v = numBR(inp.value);
+    if (v < 0) { toast('O custo não pode ser negativo.', 'error'); return; }
+    inp.disabled = true;
+    const r = await tentar('salvarItemPreco', { ID: inp.dataset.id, CustoUnitario: v });
+    if (r) { toast('Custo salvo.'); recarregarPrecificacao(); } else inp.disabled = false;
+  }));
+}
+
+function dialogoItemPreco(i, d) {
+  openModal(`<h2>${i ? 'Editar item' : 'Novo item'}</h2>
+    <div class="formgrid">
+      <div class="field full"><label>Nome do item *</label><input id="piNome" maxlength="120" value="${esc(i ? i.nome : '')}" placeholder="Ex.: Caderno de anotações com a logo" autofocus></div>
+      <div class="field"><label>Custo unitário (R$)</label><input id="piCusto" inputmode="decimal" value="${esc(i ? fmtDin(i.custo) : '')}" placeholder="0,00"></div>
+      <div class="field"><label>Data da cotação</label><input id="piData" type="date" value="${esc(i ? i.cotadoEm : '')}"></div>
+      <div class="field full"><label>Fornecedor</label><input id="piForn" maxlength="120" value="${esc(i ? i.fornecedor : '')}" placeholder="Nome, site ou contato"></div>
+      <div class="field full"><label>Observações</label><textarea id="piObs" rows="2" placeholder="Ex.: pedido mínimo de 50 unidades">${esc(i ? i.observacoes : '')}</textarea></div>
+    </div>
+    <div class="btnrow" style="margin-top:16px">${i ? '<button class="btn danger sm" id="piExcluir">Excluir item</button>' : ''}<span style="flex:1"></span><button class="btn sec" data-act="fecharModal">Cancelar</button><button class="btn" id="piSalvar">Salvar</button></div>`);
+  $('#piSalvar').onclick = async () => {
+    const dd = { 'Nome': $('#piNome').value.trim(), CustoUnitario: numBR($('#piCusto').value), Fornecedor: $('#piForn').value.trim(), CotadoEm: $('#piData').value, Observacoes: $('#piObs').value.trim() };
+    if (!dd['Nome']) return toast('Dê um nome para o item.', 'error');
+    if (dd.CustoUnitario < 0) return toast('O custo não pode ser negativo.', 'error');
+    if (i) dd.ID = i.id;
+    const r = await ocupado($('#piSalvar'), tentar('salvarItemPreco', dd), 'Salvando...');
+    if (r) { closeModal(); toast('Item salvo.'); recarregarPrecificacao(); }
+  };
+  if (i) $('#piExcluir').onclick = async () => {
+    if (!(await confirmar(`Excluir o item "${i.nome}"?`, { sim: 'Excluir' }))) return;
+    const r = await tentar('excluirItemPreco', i.id); if (r) { closeModal(); toast('Item excluído.'); recarregarPrecificacao(); }
+  };
+}
+
+function dialogoKitPreco(k, d) {
+  const qtd = {}; (k ? k.composicao : []).forEach(c => { qtd[c.itemId] = c.qtd; });
+  let desp = (k && k.despesas.length ? k.despesas : [{ nome: 'Embalagem externa', valor: 0, taxa: 0 }, { nome: 'Taxa do cartão / plataforma', valor: 0, taxa: 0 }]).map(x => ({ ...x }));
+  openModal(`<h2>${k ? 'Editar ' + esc(k.nome) : 'Novo kit'}</h2>
+    <div class="formgrid">
+      <div class="field"><label>Nome do kit *</label><input id="pkNome" maxlength="80" value="${esc(k ? k.nome : '')}" placeholder="Ex.: Kit Essencial" autofocus></div>
+      <div class="field"><label>Subtítulo</label><input id="pkSub" maxlength="80" value="${esc(k ? k.subtitulo : '')}" placeholder="Ex.: Primeiro contato"></div>
+      <div class="field"><label>Preço de venda (R$)</label><input id="pkPreco" inputmode="decimal" value="${esc(k ? fmtDin(k.preco) : '')}" placeholder="0,00"></div>
+      <div class="field"><label>Margem desejada (%)</label><input id="pkMargem" inputmode="decimal" value="${esc(k ? fmtNum(k.margemAlvo) : '40')}"></div>
+      <div class="field"><label>Situação</label><select id="pkSit">${['Ativo', 'Rascunho', 'Arquivado'].map(x => `<option ${(k ? k.situacao : 'Ativo') === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
+      <div class="field"><label>Ordem na lista</label><input id="pkOrdem" type="number" min="0" max="99" value="${esc(k ? k.ordem || '' : String(d.kits.length + 1))}"></div>
+    </div>
+    <h3 style="margin:18px 0 6px">Itens do kit</h3>
+    <p class="muted small" style="margin:0 0 8px">Coloque a quantidade de cada item (0 = não entra no kit).</p>
+    <div class="pc-comp">${d.itens.map(i => `<label class="pc-comp-item"><input type="number" min="0" max="1000" step="1" data-item="${esc(i.id)}" value="${qtd[i.id] || 0}"><span>${esc(i.nome)}</span><span class="muted small">${brl(i.custo)}</span></label>`).join('') || '<div class="empty">Cadastre os itens primeiro.</div>'}</div>
+    <h3 style="margin:18px 0 6px">Despesas extras</h3>
+    <p class="muted small" style="margin:0 0 8px">Valor fixo por kit (embalagem, frete, montagem) e/ou taxa em % sobre o preço (cartão, plataforma).</p>
+    <div id="pkDesp"></div>
+    <button class="btn sm ghost" id="pkAddDesp" type="button">＋ Despesa</button>
+    <div class="pc-previa" id="pkPrevia"></div>
+    <div class="btnrow" style="margin-top:16px">${k ? '<button class="btn danger sm" id="pkExcluir">Excluir kit</button>' : ''}<span style="flex:1"></span><button class="btn sec" data-act="fecharModal">Cancelar</button><button class="btn" id="pkSalvar">Salvar kit</button></div>`, { tamanho: 'wide' });
+  const desenharDesp = () => {
+    $('#pkDesp').innerHTML = desp.map((x, n) => `<div class="pc-desp" data-n="${n}"><input class="dn" maxlength="80" value="${esc(x.nome)}" placeholder="Despesa"><input class="dv" inputmode="decimal" value="${esc(fmtDin(x.valor))}" placeholder="R$ 0,00" aria-label="Valor fixo"><input class="dt" inputmode="decimal" value="${esc(fmtNum(x.taxa))}" placeholder="0 %" aria-label="Taxa em %"><button class="btn sm ghost" type="button" data-rm="${n}" aria-label="Remover">✕</button></div>`).join('');
+    $$('#pkDesp [data-rm]').forEach(b => b.onclick = () => { lerDesp(); desp.splice(Number(b.dataset.rm), 1); desenharDesp(); previa(); });
+  };
+  const lerDesp = () => { desp = $$('#pkDesp .pc-desp').map(r => ({ nome: r.querySelector('.dn').value.trim(), valor: numBR(r.querySelector('.dv').value), taxa: numBR(r.querySelector('.dt').value) })); };
+  const lerComp = () => $$('.pc-comp input[data-item]').map(inp => ({ itemId: inp.dataset.item, qtd: Math.max(0, Math.floor(numBR(inp.value))) })).filter(c => c.qtd > 0);
+  const previa = () => {
+    lerDesp();
+    const comp = lerComp().map(c => ({ ...c, custo: (d.itens.find(i => i.id === c.itemId) || {}).custo || 0 }));
+    const c = calcKitLocal(numBR($('#pkPreco').value), numBR($('#pkMargem').value), comp, desp);
+    $('#pkPrevia').innerHTML = `<div><span class="muted small">Custo total</span><b>${brl(c.custoTotal)}</b></div><div><span class="muted small">Sobra por kit</span><b class="${classeMargem(c.margem)}">${brl(c.resultado)}</b></div><div><span class="muted small">Margem</span><b class="${classeMargem(c.margem)}">${pct(c.margem)}</b></div><div><span class="muted small">Preço para a margem desejada</span><b class="txt-ouro">${c.sugerido == null ? '—' : brl(c.sugerido)}</b></div>`;
+  };
+  desenharDesp(); previa();
+  $('#modalBox').addEventListener('input', previa);
+  $('#pkAddDesp').onclick = () => { lerDesp(); desp.push({ nome: '', valor: 0, taxa: 0 }); desenharDesp(); };
+  $('#pkSalvar').onclick = async () => {
+    lerDesp();
+    const dd = { 'Nome': $('#pkNome').value.trim(), Subtitulo: $('#pkSub').value.trim(), PrecoVenda: numBR($('#pkPreco').value), MargemAlvo: numBR($('#pkMargem').value),
+      Situacao: $('#pkSit').value, Ordem: Number($('#pkOrdem').value) || 0, Composicao: lerComp(), Despesas: desp };
+    if (!dd['Nome']) return toast('Dê um nome para o kit.', 'error');
+    if (dd.MargemAlvo < 0 || dd.MargemAlvo >= 100) return toast('A margem desejada deve ficar entre 0% e 99%.', 'error');
+    if (k) dd.ID = k.id;
+    const r = await ocupado($('#pkSalvar'), tentar('salvarKitPreco', dd), 'Salvando...');
+    if (r) { closeModal(); toast('Kit salvo.'); recarregarPrecificacao(); }
+  };
+  if (k) $('#pkExcluir').onclick = async () => {
+    if (!(await confirmar(`Excluir o ${k.nome} da precificação? Os itens continuam cadastrados.`, { sim: 'Excluir' }))) return;
+    const r = await tentar('excluirKitPreco', k.id); if (r) { closeModal(); toast('Kit excluído.'); recarregarPrecificacao(); }
+  };
+}
 </script>

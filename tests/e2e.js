@@ -44,7 +44,7 @@ function router(url,o){
   return null;
 }
 const W = makeWorld({ fetch: router });
-W.load(['Code.gs','Db.gs','Biblia.gs','IA.gs','Compartilhar.gs','Backup.gs','Comentarios.gs','Seguranca.gs','Formacao.gs'].map(f=>D+f));
+W.load(['Code.gs','Db.gs','Biblia.gs','IA.gs','Compartilhar.gs','Backup.gs','Comentarios.gs','Seguranca.gs','Formacao.gs','Precificacao.gs'].map(f=>D+f));
 W.ctx.setupApp();
 function temDate(x){ if (x instanceof Date) return true; if (x && typeof x==='object') return Object.values(x).some(temDate); return false; }
 let html = fs.readFileSync(D+'Index.html','utf8').replace(/<\?!= include\('(\w+)'\); \?>/g,(_,n)=>fs.readFileSync(D+n+'.html','utf8'));
@@ -388,6 +388,15 @@ const calls = [];
   await click('[data-concl]'); await wait(900); await shot('53_admin_dados_conclusao');
   step('dados: '+(await txt('.resumo-concl')).replace(/\s+/g,' '));
   await click('[data-act="fecharModal"]'); await wait(900); step('badge depois de ver: "'+(await txt('#badgeForm'))+'" oculto='+await pg.locator('#badgeForm.hide').count());
+  // precificação dos kits
+  await pg.evaluate(()=>go('precificacao')); await wait(700); await shot('54_precificacao_vazia');
+  await click('[data-act="precIni"]'); await wait(1500);
+  const custos=await pg.$$('.pc-custo'); await custos[1].fill('14,90'); await custos[1].dispatchEvent('change'); await wait(1200);
+  await shot('55_precificacao');
+  await pg.evaluate(()=>window.scrollTo(0,0)); await click('.pc-kit .btn'); await wait(600);
+  await pg.fill('#pkMargem','45'); await pg.locator('#pkMargem').dispatchEvent('input'); await wait(300); await shot('56_precificacao_kit');
+  step('prévia: '+(await txt('#pkPrevia')).replace(/\s+/g,' '));
+  await click('#pkSalvar'); await wait(1200); step('kits: '+(await pg.$$('.pc-kit')).length);
   const naoChamadas = Object.keys(W.ctx).length;
   console.log('\nchamadas ao servidor:', calls.length, '| funções distintas:', new Set(calls).size);
   console.log('ERROS:', errs.length ? errs : 'nenhum');
