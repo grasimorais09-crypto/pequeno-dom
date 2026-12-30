@@ -1,0 +1,46 @@
+CHAMADOS PARA REEDIFICAR · CÓDIGOS DAS CORES
+
+Azul-marinho
+  HEX #080653   RGB 8, 6, 83   CMYK 90, 93, 0, 67
+  Uso: Cor principal: fundos, títulos em fundo claro
+
+Azul profundo
+  HEX #03022C   RGB 3, 2, 44   CMYK 93, 95, 0, 83
+  Uso: Fundos escuros, rodapés, degradês
+
+Azul royal
+  HEX #1A17A0   RGB 26, 23, 160   CMYK 84, 86, 0, 37
+  Uso: Destaques, botões, fim do degradê azul
+
+Dourado
+  HEX #C9A24B   RGB 201, 162, 75   CMYK 0, 19, 63, 21
+  Uso: Cor da marca: linhas, ícones, detalhes
+
+Dourado médio
+  HEX #D9B865   RGB 217, 184, 101   CMYK 0, 15, 53, 15
+  Uso: Brilho do dourado, bordas, degradê
+
+Dourado claro
+  HEX #F3E3B0   RGB 243, 227, 176   CMYK 0, 7, 28, 5
+  Uso: Textos dourados em fundo azul
+
+Dourado escuro
+  HEX #A8832F   RGB 168, 131, 47   CMYK 0, 22, 72, 34
+  Uso: Sombra do dourado, degradê
+
+Dourado para texto
+  HEX #8A6A1C   RGB 138, 106, 28   CMYK 0, 23, 80, 46
+  Uso: Texto dourado sobre fundo branco
+
+Cinza texto
+  HEX #5B6283   RGB 91, 98, 131   CMYK 31, 25, 0, 49
+  Uso: Textos secundários
+
+Branco
+  HEX #FFFFFF   RGB 255, 255, 255   CMYK 0, 0, 0, 0
+  Uso: Fundo claro, texto sobre azul
+
+Degradê dourado: #F6E7B8 → #D9B865 → #B8913A (135°)
+Degradê azul: #03022C → #080653 → #1A17A0 (150°)
+
+CMYK aproximado (convertido do RGB). Para gráfica, peça prova de cor.

@@ -1,0 +1,20 @@
+CHAMADOS PARA REEDIFICAR · FONTES
+
+Todas são gratuitas (Google Fonts) e já existem no Google Docs (menu de fontes > Mais fontes).
+
+1. Cinzel: títulos e chamadas em maiúsculas
+   Peso: SemiBold (600) ou Bold (700)
+   Documentos: título 24 a 28 pt · subtítulo 14 a 16 pt
+   https://fonts.google.com/specimen/Cinzel
+
+2. Cormorant Garamond: versículos, citações e frases de destaque
+   Peso: Bold (700) ou Itálico
+   Documentos: 14 a 18 pt
+   https://fonts.google.com/specimen/Cormorant+Garamond
+
+3. DM Sans: texto corrido, tabelas e legendas
+   Peso: Regular (400) e Bold (700)
+   Documentos: texto 10,5 a 11 pt · etiquetas em maiúsculas 8 a 9 pt
+   https://fonts.google.com/specimen/DM+Sans
+
+A logo e a assinatura são artes em imagem, não fontes: use sempre os arquivos PNG.
