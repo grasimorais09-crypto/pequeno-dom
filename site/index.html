@@ -154,17 +154,23 @@
   .hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:90px;background:linear-gradient(transparent,#050b30);pointer-events:none}
   .hero-logo{width:min(760px,88vw);height:auto;margin:0 auto;filter:drop-shadow(0 6px 22px rgba(0,0,0,.45)) drop-shadow(0 0 28px rgba(233,208,138,.18))}
   .hero .hero-verso{margin-top:18px}
-  .escolha{background:linear-gradient(180deg,#050b30 0%,#071346 50%,#050b30 100%);color:#E8E6F7;padding:40px 0 70px;position:relative;overflow:hidden}
+  .escolha{background:linear-gradient(180deg,rgba(5,6,32,.55) 0%,rgba(8,10,48,.30) 45%,rgba(5,6,32,.75) 100%),url(img/bg-kits.jpg) center/cover no-repeat,#050b30;color:#E8E6F7;padding:40px 0 70px;position:relative;overflow:hidden}
   .titulo-linhas{display:flex;align-items:center;gap:22px;justify-content:center}
   .titulo-linhas::before,.titulo-linhas::after{content:"";flex:1;max-width:340px;height:2px;background:linear-gradient(90deg,transparent,#D9B865)}
   .titulo-linhas::after{transform:scaleX(-1)}
   .titulo-linhas h2{margin:0;font-family:var(--serif);font-size:clamp(34px,4.5vw,56px);color:transparent;background:linear-gradient(180deg,#FBF0CC,#D9B865 55%,#A8832F);-webkit-background-clip:text;background-clip:text;white-space:nowrap}
   .escolha .sub{font-family:var(--serif);font-style:italic;font-size:22px;color:#F3EBD3;text-align:center;margin:6px 0 34px}
   .kit2{background:linear-gradient(180deg,#0a1a5a,#050c33);border:1.5px solid #C9A24B;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 18px 40px rgba(0,0,0,.4),inset 0 0 0 1px rgba(233,208,138,.15)}
-  .kit2 .foto{aspect-ratio:457/311;overflow:hidden}.kit2 .foto img{width:100%;height:100%;object-fit:cover}
+  .kit2 .foto{aspect-ratio:5/4;overflow:hidden}.kit2 .foto img{width:100%;height:100%;object-fit:cover}
   .kit2 .nome{display:flex;align-items:center;gap:14px;justify-content:center;margin:18px 18px 14px}
   .kit2 .nome::before,.kit2 .nome::after{content:"";width:30px;flex:none;height:1.5px;background:#D9B865}
   .kit2 .nome h3{margin:0;font-family:"Cinzel",var(--serif);font-weight:700;font-size:clamp(18px,1.9vw,25px);letter-spacing:1px;white-space:nowrap;color:transparent;background:linear-gradient(180deg,#FBF0CC,#D9B865 60%,#B8913A);-webkit-background-clip:text;background-clip:text}
+  .kit2 .kit-tipo{text-align:center;margin:-6px 18px 4px;font-family:var(--serif);font-style:italic;font-size:17px;color:#E9D08A}
+  .kit2 .preco{text-align:center;margin:0 18px 16px;font-family:var(--serif);font-weight:700;font-size:30px;color:#FBF5E6;line-height:1}
+  .kit2 .preco small{font-family:var(--sans);font-weight:500;font-size:13px;color:#C9C6EA;margin-right:4px}
+  .kit2 .selo{position:absolute;top:14px;right:14px;z-index:2;font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#080653;background:linear-gradient(135deg,#F6E7B8,#D9B865 50%,#B8913A);padding:5px 12px;border-radius:999px;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+  .kit2{position:relative}
+  .pilares{text-align:center;font-size:12.5px;letter-spacing:4px;font-weight:700;color:#E9D08A;margin:-18px 0 30px;text-transform:uppercase}
   .kit2 .acao{text-align:center;padding:0 18px 22px}
   .kit2 .acao .btn{padding:9px 26px;font-family:var(--serif);font-size:18px}
   .kit2 .detalhe{padding:0 24px 22px;color:#D8D5F0;font-size:15px}
@@ -245,6 +251,7 @@
   .selo-breve{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;letter-spacing:2.5px;text-transform:uppercase;color:var(--ouro-txt);background:rgba(243,227,176,.45);border:1px solid rgba(201,162,75,.6);padding:7px 16px;border-radius:999px}
   .selo-breve::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ouro)}
   .livro-pe img{width:170px;height:auto}
+  @media (max-width:520px){.pilares{letter-spacing:2px;font-size:11px}}
   @media (max-width:820px){.livro-dest{grid-template-columns:minmax(0,1fr);gap:30px}.livro-capa{max-width:300px;margin:0 auto}}
 
   /* ---------- reedificar ---------- */
@@ -445,23 +452,30 @@
   <div class="wrap">
     <div class="titulo-linhas surge"><h2>Escolha seu kit</h2></div>
     <p class="sub surge">Leve o propósito com você</p>
+    <p class="pilares surge">Fé · Coragem · Sabedoria · Discernimento</p>
     <div class="kits">
       <article class="kit2 surge">
-        <div class="foto"><img src="img/kit-essencial.jpg" alt="Kit Essencial: caderno, caneta, marcador e cartão de boas-vindas Chamados para Reedificar" loading="lazy" width="457" height="311"></div>
+        <div class="foto"><img src="img/kit-essencial.jpg" alt="Kit Essencial: caderno com a logo, caneta, marcador de página e cartão de boas-vindas Chamados para Reedificar" loading="lazy" width="810" height="648"></div>
         <div class="nome"><h3>Kit Essencial</h3></div>
-        <div class="detalhe" data-oculto><p>Tudo o que você precisa para participar e levar o propósito com você.</p><ul><li>Caderno de anotações</li><li>Caneta personalizada</li><li>Marcador de página</li><li>Cartão de boas-vindas</li></ul></div>
+        <p class="kit-tipo">Primeiro contato</p>
+        <p class="preco"><small>R$</small>99,90</p>
+        <div class="detalhe" data-oculto><p>Uma opção acessível para quem deseja levar a identidade do ministério.</p><ul><li>Caderno de anotações com a logo</li><li>Caneta azul-marinho e dourada</li><li>Marcador de página com desenho de muro</li><li>Cartão de boas-vindas</li></ul></div>
         <div class="acao"><button class="btn btn-ouro" type="button" data-abre-kit="Kit Essencial">Conheça o kit ›</button></div>
       </article>
-      <article class="kit2 surge">
-        <div class="foto"><img src="img/kit-completo.jpg" alt="Kit Completo: bolsa, livro Neemias, caderno, credencial, caneta e marcador" loading="lazy" width="456" height="311"></div>
+      <article class="kit2 surge"><span class="selo">Recomendado</span>
+        <div class="foto"><img src="img/kit-completo.jpg" alt="Kit Completo: livro Chamados para Reedificar, ecobag, caderno, caneta, marcador e pulseiras" loading="lazy" width="810" height="648"></div>
         <div class="nome"><h3>Kit Completo</h3></div>
-        <div class="detalhe" data-oculto><p>Uma experiência ainda mais rica para a sua jornada.</p><ul><li>Livro: Neemias</li><li>Caderno de anotações</li><li>Caneta personalizada</li><li>Bolsa do evento</li><li>Pulseiras do ministério</li><li>Marcador de página</li></ul></div>
+        <p class="kit-tipo">Experiência completa</p>
+        <p class="preco"><small>R$</small>269,90</p>
+        <div class="detalhe" data-oculto><p>Uma experiência ainda mais rica para a sua jornada.</p><ul><li>Livro Chamados para Reedificar</li><li>Ecobag azul-marinho com a logo</li><li>Caderno de anotações com a logo</li><li>Caneta azul-marinho e dourada</li><li>Marcador de página com desenho de muro</li><li>Duas pulseiras oficiais do ministério</li></ul></div>
         <div class="acao"><button class="btn btn-ouro" type="button" data-abre-kit="Kit Completo">Conheça o kit ›</button></div>
       </article>
       <article class="kit2 surge">
-        <div class="foto"><img src="img/kit-especial.jpg" alt="Kit Especial: caixa personalizada, camiseta, garrafa, livro, caderno e credencial" loading="lazy" width="459" height="311"></div>
+        <div class="foto"><img src="img/kit-especial.jpg" alt="Kit Especial: caixa presente, camiseta, copo térmico, livro, caderno, caneta, marcador e pulseiras" loading="lazy" width="810" height="648"></div>
         <div class="nome"><h3>Kit Especial</h3></div>
-        <div class="detalhe" data-oculto><p>Para quem deseja uma experiência completa e ainda mais exclusiva.</p><ul><li>Todos os itens do Kit Completo</li><li>Caixa personalizada</li><li>Camiseta exclusiva do evento</li></ul></div>
+        <p class="kit-tipo">Edição premium</p>
+        <p class="preco"><small>R$</small>449,90</p>
+        <div class="detalhe" data-oculto><p>Uma experiência de presente e uma edição especial do ministério.</p><ul><li>Caixa presente personalizada</li><li>Camiseta oficial do ministério</li><li>Copo térmico personalizado</li><li>Livro Chamados para Reedificar</li><li>Ecobag azul-marinho com a logo</li><li>Caderno de anotações com a logo</li><li>Caneta azul-marinho e dourada</li><li>Marcador de página com desenho de muro</li><li>Duas pulseiras oficiais do ministério</li></ul></div>
         <div class="acao"><button class="btn btn-ouro" type="button" data-abre-kit="Kit Especial">Conheça o kit ›</button></div>
       </article>
     </div>
