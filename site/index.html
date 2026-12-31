@@ -260,6 +260,14 @@
   .reed-lista span{color:#C9C6EA;font-size:15px}
   .cta-duplo{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin-top:34px}
   .hero .cta-duplo{margin-top:26px}
+  /* ---------- cartão de boas-vindas ---------- */
+  .cartao-modal{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:18px;background:rgba(3,2,30,.78);backdrop-filter:blur(4px)}
+  .cartao-modal[hidden]{display:none}
+  .cartao-caixa{width:min(440px,100%);max-height:100%;overflow:auto;text-align:center;color:#F6EFD9}
+  .cartao-caixa canvas{width:100%;height:auto;display:block;border-radius:14px;box-shadow:0 30px 70px rgba(0,0,0,.55)}
+  .cartao-caixa h3{font-family:var(--serif);font-size:26px;margin:0 0 4px;color:#FBF5E6}
+  .cartao-caixa p{margin:0 0 14px;color:#C9C6EA;font-size:15px}
+  .cartao-botoes{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}
   /* ---------- vídeo ---------- */
   .sec-video{padding:84px 0}
   .video-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,360px);gap:64px;align-items:center}
@@ -721,6 +729,18 @@
 </footer>
 
 <script src="../config.js"></script>
+<div class="cartao-modal" id="cartaoModal" hidden role="dialog" aria-modal="true" aria-labelledby="cartaoTit">
+  <div class="cartao-caixa">
+    <h3 id="cartaoTit">Mensagem recebida!</h3>
+    <p>Preparamos um cartão de boas-vindas para você guardar ou compartilhar.</p>
+    <canvas id="cartaoCanvas" width="1080" height="1350" aria-label="Cartão de boas-vindas do Chamados para Reedificar"></canvas>
+    <div class="cartao-botoes">
+      <button class="btn btn-ouro" type="button" id="cartaoBaixar">Baixar cartão</button>
+      <button class="btn btn-contorno" type="button" id="cartaoCompartilhar" hidden>Compartilhar</button>
+      <button class="btn btn-contorno" type="button" id="cartaoFechar">Fechar</button>
+    </div>
+  </div>
+</div>
 <script>
   // cabeçalho sólido ao rolar; menu do celular
   const topo = document.getElementById('topo');
@@ -801,6 +821,59 @@
   // botões que já escolhem o assunto do formulário
   document.addEventListener('click', ev => { const a = ev.target.closest('[data-assunto]'); if (!a) return; const sel = document.getElementById('cAssunto'); let o = [...sel.options].find(x => x.value === a.dataset.assunto); if (!o) { o = new Option(a.dataset.assunto, a.dataset.assunto); sel.add(o, 0); } sel.value = a.dataset.assunto; });
 
+
+  // cartão de boas-vindas: aparece depois de enviar a mensagem, para baixar ou compartilhar
+  // o cartão aparece só para "Quero conhecer o ministério" e "Quero fazer parte do ministério"
+  const TEXTO_CARTAO = a => /fazer parte/i.test(a) ? 'Ficamos muito felizes com o seu desejo de caminhar conosco. Em breve alguém do ministério vai falar com você.'
+    : 'A sua mensagem chegou até nós. Em breve alguém do ministério vai falar com você e contar mais sobre o Chamados para Reedificar.';
+  const carregaImg = src => new Promise((ok, erro) => { const i = new Image(); i.onload = () => ok(i); i.onerror = erro; i.src = src; });
+  function quebra(ctx, texto, larg) { const ps = texto.split(' '), ls = []; let l = ''; ps.forEach(p => { const t = l ? l + ' ' + p : p; if (ctx.measureText(t).width > larg && l) { ls.push(l); l = p; } else l = t; }); if (l) ls.push(l); return ls; }
+  async function desenharCartao(nome, assunto) {
+    const cv = document.getElementById('cartaoCanvas'), c = cv.getContext('2d'), W = cv.width, H = cv.height;
+    try { await Promise.all(['700 60px "Cormorant Garamond"', 'italic 600 40px "Cormorant Garamond"', '600 30px "DM Sans"', '700 30px Cinzel'].map(f => document.fonts.load(f))); } catch (e) { }
+    const logo = await carregaImg('img/logo-chamados.png');
+    let g = c.createRadialGradient(W / 2, H * 0.36, 40, W / 2, H * 0.45, H * 0.8);
+    g.addColorStop(0, '#1A17A0'); g.addColorStop(0.45, '#080653'); g.addColorStop(1, '#03022C');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    const ouro = c.createLinearGradient(0, 0, W, H); ouro.addColorStop(0, '#F6E7B8'); ouro.addColorStop(0.5, '#D9B865'); ouro.addColorStop(1, '#A8832F');
+    const borda = (m, r, lw) => { c.beginPath(); c.roundRect(m, m, W - 2 * m, H - 2 * m, r); c.strokeStyle = ouro; c.lineWidth = lw; c.stroke(); };
+    borda(34, 26, 5); borda(52, 18, 1.6);
+    [[52, 52], [W - 52, 52], [52, H - 52], [W - 52, H - 52]].forEach(([x, y]) => { c.save(); c.translate(x, y); c.rotate(Math.PI / 4); c.fillStyle = ouro; c.fillRect(-9, -9, 18, 18); c.restore(); });
+    const lw = 760, lh = lw * logo.height / logo.width; c.drawImage(logo, (W - lw) / 2, 120, lw, lh);
+    let y = 120 + lh + 110;
+    c.textAlign = 'center'; c.fillStyle = '#E8E6F7'; c.font = 'italic 600 50px "Cormorant Garamond", Georgia, serif';
+    c.fillText('Que alegria receber você,', W / 2, y); y += 104;
+    const primeiro = (nome || '').trim().split(/\s+/)[0] || 'amigo';
+    c.font = '700 104px "Cormorant Garamond", Georgia, serif'; c.fillStyle = ouro; c.fillText(primeiro + '!', W / 2, y); y += 86;
+    c.font = '400 35px "DM Sans", system-ui, sans-serif'; c.fillStyle = '#D8D5F0';
+    quebra(c, TEXTO_CARTAO(assunto || ''), 820).forEach(l => { c.fillText(l, W / 2, y); y += 54; });
+    // versículo e frase do ministério presos à parte de baixo do cartão
+    let yb = H - 300;
+    c.strokeStyle = ouro; c.lineWidth = 2; c.beginPath(); c.moveTo(W / 2 - 160, yb - 120); c.lineTo(W / 2 + 160, yb - 120); c.stroke();
+    c.font = 'italic 600 56px "Cormorant Garamond", Georgia, serif'; c.fillStyle = '#FBF5E6'; c.fillText('“Levantemo-nos e edifiquemos.”', W / 2, yb - 30);
+    c.font = '700 26px Cinzel, Georgia, serif'; c.fillStyle = '#E9D08A'; if ('letterSpacing' in c) c.letterSpacing = '6px'; c.fillText('NEEMIAS 2:18', W / 2, yb + 24); if ('letterSpacing' in c) c.letterSpacing = '0px';
+    const frase = 'EDIFICANDO VIDAS · PREPARANDO PESSOAS · MULTIPLICANDO PROPÓSITOS';
+    c.fillStyle = 'rgba(233,208,138,.85)'; if ('letterSpacing' in c) c.letterSpacing = '2px';
+    let fs = 22; do { c.font = '600 ' + fs + 'px "DM Sans", system-ui, sans-serif'; fs--; } while (c.measureText(frase).width > 860 && fs > 12);
+    c.fillText(frase, W / 2, H - 118); if ('letterSpacing' in c) c.letterSpacing = '0px';
+  }
+  const modalCartao = document.getElementById('cartaoModal');
+  async function mostrarCartao(nome, assunto) {
+    try { await desenharCartao(nome, assunto); } catch (e) { return; }
+    modalCartao.hidden = false; document.getElementById('cartaoBaixar').focus();
+    const nomeArq = 'Boas-vindas Chamados para Reedificar.png';
+    document.getElementById('cartaoBaixar').onclick = () => document.getElementById('cartaoCanvas').toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nomeArq; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, 'image/png');
+    const bc = document.getElementById('cartaoCompartilhar');
+    try { document.getElementById('cartaoCanvas').toBlob(b => {
+      const arq = new File([b], nomeArq, { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [arq] })) { bc.hidden = false; bc.onclick = () => navigator.share({ files: [arq], title: 'Chamados para Reedificar' }).catch(() => { }); }
+    }, 'image/png'); } catch (e) { /* sem compartilhar neste navegador */ }
+  }
+  document.getElementById('cartaoFechar').addEventListener('click', () => { modalCartao.hidden = true; });
+  modalCartao.addEventListener('click', ev => { if (ev.target === modalCartao) modalCartao.hidden = true; });
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape') modalCartao.hidden = true; });
+  window.mostrarCartao = mostrarCartao;
+
   // formulário de contato → planilha do ministério (aba "contatos") + aviso por e-mail
   const form = document.getElementById('formContato'), aviso = document.getElementById('cAviso'), btn = document.getElementById('cEnviar');
   form.addEventListener('submit', async ev => {
@@ -814,7 +887,8 @@
       const r = await fetch(window.PD_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: 'contatoSite', args: [d] }) });
       const j = await r.json();
       if (!j.ok) throw new Error(j.erro || 'Não foi possível enviar.');
-      form.reset(); msg('Mensagem enviada! Obrigado por falar com o Reedificar. Em breve a liderança responde.', 'ok');
+      form.reset(); msg('Mensagem enviada! Obrigado por falar com o Chamados para Reedificar. Em breve alguém do ministério responde você.', 'ok');
+      if (/conhecer o ministério|fazer parte/i.test(d.assunto || '')) mostrarCartao(d.nome, d.assunto);
     } catch (e) { msg(String(e.message || e).replace(/^Error:\s*/, '') || 'Não foi possível enviar agora.', 'erro'); }
     finally { btn.disabled = false; btn.textContent = 'Enviar mensagem'; }
   });
